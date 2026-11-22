@@ -17,7 +17,8 @@ export const GET: APIRoute = async ({ request, url, locals }) => {
   }
 
   const range = url.searchParams.get('range') || '7d';
-  const stats = await getTrafficStats(db, range);
+  const country = url.searchParams.get('country') || 'EG';
+  const stats = await getTrafficStats(db, range, country);
 
   return new Response(
     JSON.stringify({

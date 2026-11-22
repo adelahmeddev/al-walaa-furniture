@@ -348,6 +348,29 @@ Astro.response.headers.set('Cache-Control', 'no-store');
           </div>
 
           <div class="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
+            <!-- Country Filter (Egypt vs All) -->
+            <div class="flex items-center gap-1 p-1 rounded-xl bg-slate-950/80 border border-white/10" role="group" aria-label="نطاق الدولة">
+              <button
+                type="button"
+                data-country="EG"
+                class="traffic-country-btn px-2.5 sm:px-3 py-2 rounded-lg text-xs font-bold transition-all duration-200 min-h-[38px] bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 flex items-center gap-1.5"
+                title="عرض الزيارات والمدن من داخل مصر فقط"
+              >
+                <span>🇪🇬</span>
+                <span>مصر فقط</span>
+              </button>
+              <button
+                type="button"
+                data-country="all"
+                class="traffic-country-btn px-2.5 sm:px-3 py-2 rounded-lg text-xs font-bold transition-all duration-200 min-h-[38px] text-slate-300 hover:text-white flex items-center gap-1.5"
+                title="عرض جميع الزيارات حول العالم"
+              >
+                <span>🌍</span>
+                <span>جميع الدول</span>
+              </button>
+            </div>
+
+            <!-- Time Range -->
             <div class="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-slate-950/80 border border-white/10 w-full sm:w-auto justify-between sm:justify-start" role="group" aria-label="الفترة الزمنية">
               <button type="button" data-range="today" class="range-btn flex-1 sm:flex-initial px-2.5 sm:px-3 py-2 rounded-lg text-xs font-bold transition-all duration-200 min-h-[38px] text-slate-300 hover:text-white">اليوم</button>
               <button type="button" data-range="7d" class="range-btn flex-1 sm:flex-initial px-2.5 sm:px-3 py-2 rounded-lg text-xs font-bold transition-all duration-200 min-h-[38px] bg-accent-500/20 text-accent-200 border border-accent-400/30">7 أيام</button>
@@ -401,7 +424,7 @@ Astro.response.headers.set('Cache-Control', 'no-store');
               </span>
             </div>
             <div id="traffic-cities-count" class="text-3xl font-extrabold text-amber-300 mt-3 tabular-nums">0</div>
-            <div class="text-[11px] text-slate-400 mt-1">مدينة مختلفة حسب الموقع الجغرافي</div>
+            <div id="traffic-cities-label" class="text-[11px] text-slate-400 mt-1">مدينة مختلفة حسب الموقع الجغرافي</div>
           </div>
 
           <div class="bg-slate-900/70 border border-white/10 rounded-2xl p-5 hover:-translate-y-0.5 hover:shadow-elevated hover:border-violet-400/30 transition-all duration-200 relative overflow-hidden">
@@ -444,8 +467,9 @@ Astro.response.headers.set('Cache-Control', 'no-store');
                 <h3 class="text-base font-extrabold text-white flex items-center gap-2">
                   <MapPin class="w-4 h-4 text-amber-300 shrink-0" aria-hidden="true" />
                   <span>توزيع الزيارات حسب المدن</span>
+                  <span id="traffic-scope-badge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">🇪🇬 مصر فقط</span>
                 </h3>
-                <p class="text-xs text-slate-400 mt-0.5">يتم التعرف على المدينة تلقائياً عبر شبكة Cloudflare عند النشر</p>
+                <p id="traffic-scope-subtext" class="text-xs text-slate-400 mt-0.5">يعرض الزيارات والمدن من داخل مصر فقط عبر شبكة Cloudflare</p>
               </div>
             </div>
 
@@ -1104,6 +1128,7 @@ Astro.response.headers.set('Cache-Control', 'no-store');
     const ACTIVE_TAB_KEY = 'mover_admin_active_tab';
     let toastTimer = null;
     let currentTrafficRange = '7d';
+    let currentTrafficCountry = 'EG';
     let trafficLoadedOnce = false;
 
     function showToast(msg, isError = false) {
@@ -1211,6 +1236,59 @@ Astro.response.headers.set('Cache-Control', 'no-store');
       );
     }
 
+    const EGYPT_CITIES_AR = {
+      cairo: 'القاهرة',
+      giza: 'الجيزة',
+      alexandria: 'الإسكندرية',
+      'nasr city': 'مدينة نصر',
+      heliopolis: 'مصر الجديدة',
+      'new cairo': 'القاهرة الجديدة',
+      '6th of october': '6 أكتوبر',
+      'sixth of october': '6 أكتوبر',
+      'sheikh zayed': 'الشيخ زايد',
+      'sheikh zayed city': 'الشيخ زايد',
+      maadi: 'المعادي',
+      'al maadi': 'المعادي',
+      mokattam: 'المقطم',
+      shubra: 'شبرا',
+      'shubra al kheima': 'شبرا الخيمة',
+      helwan: 'حلوان',
+      mansoura: 'المنصورة',
+      'al mansurah': 'المنصورة',
+      tanta: 'طنطا',
+      zagazig: 'الزقازيق',
+      'port said': 'بورسعيد',
+      suez: 'السويس',
+      ismailia: 'الإسماعيلية',
+      asyut: 'أسيوط',
+      sohag: 'سوهاج',
+      aswan: 'أسوان',
+      luxor: 'الأقصر',
+      hurghada: 'الغردقة',
+      'sharm el-sheikh': 'شرم الشيخ',
+      'sharm el sheikh': 'شرم الشيخ',
+      banha: 'بنها',
+      damanhur: 'دمنهور',
+      minya: 'المنيا',
+      'al minya': 'المنيا',
+      faiyum: 'الفيوم',
+      fayoum: 'الفيوم',
+      'beni suef': 'بني سويف',
+      damietta: 'دمياط',
+      'kafr el sheikh': 'كفر الشيخ',
+      'kafr ash shaykh': 'كفر الشيخ',
+      qena: 'قنا',
+      arish: 'العريش',
+      matruh: 'مرسى مطروح',
+      'marsa matruh': 'مرسى مطروح',
+    };
+
+    function formatEgyptianCity(cityName) {
+      if (!cityName) return '';
+      const key = String(cityName).trim().toLowerCase();
+      return EGYPT_CITIES_AR[key] || cityName;
+    }
+
     const RANGE_LABELS = {
       today: 'زيارات اليوم',
       '7d': 'خلال آخر 7 أيام',
@@ -1219,6 +1297,7 @@ Astro.response.headers.set('Cache-Control', 'no-store');
     };
 
     const rangeButtons = Array.from(document.querySelectorAll('.range-btn'));
+    const countryButtons = Array.from(document.querySelectorAll('.traffic-country-btn'));
     const refreshTrafficBtn = document.getElementById('refresh-traffic-btn');
     const refreshTrafficIcon = document.getElementById('refresh-traffic-icon');
 
@@ -1229,6 +1308,18 @@ Astro.response.headers.set('Cache-Control', 'no-store');
         btn.classList.toggle('text-accent-200', isActive);
         btn.classList.toggle('border', isActive);
         btn.classList.toggle('border-accent-400/30', isActive);
+        btn.classList.toggle('text-slate-300', !isActive);
+        btn.classList.toggle('hover:text-white', !isActive);
+      });
+    }
+
+    function syncCountryButtons(activeCountry) {
+      countryButtons.forEach((btn) => {
+        const isActive = (btn.dataset.country || 'EG').toUpperCase() === activeCountry.toUpperCase();
+        btn.classList.toggle('bg-emerald-500/20', isActive);
+        btn.classList.toggle('text-emerald-300', isActive);
+        btn.classList.toggle('border', isActive);
+        btn.classList.toggle('border-emerald-400/30', isActive);
         btn.classList.toggle('text-slate-300', !isActive);
         btn.classList.toggle('hover:text-white', !isActive);
       });
@@ -1263,16 +1354,41 @@ Astro.response.headers.set('Cache-Control', 'no-store');
       const topCityVisitsEl = document.getElementById('traffic-top-city-visits');
       const peakEl = document.getElementById('traffic-chart-peak');
 
+      const isEg = (data.country || currentTrafficCountry).toUpperCase() === 'EG';
+      const scopeBadgeEl = document.getElementById('traffic-scope-badge');
+      const scopeSubtextEl = document.getElementById('traffic-scope-subtext');
+      const citiesLabelEl = document.getElementById('traffic-cities-label');
+
+      if (scopeBadgeEl) {
+        scopeBadgeEl.textContent = isEg ? '🇪🇬 مصر فقط' : '🌍 جميع الدول';
+      }
+      if (scopeSubtextEl) {
+        scopeSubtextEl.textContent = isEg
+          ? 'يعرض الزيارات والمدن من داخل مصر فقط عبر شبكة Cloudflare'
+          : 'يعرض الزيارات وجميع المدن حول العالم عبر شبكة Cloudflare';
+      }
+      if (citiesLabelEl) {
+        citiesLabelEl.textContent = isEg
+          ? 'مدينة مصرية مسجلة'
+          : 'مدينة مختلفة حسب الموقع الجغرافي';
+      }
+
       if (totalEl) totalEl.textContent = Number(data.totalVisits || 0).toLocaleString('en-US');
       if (todayEl) todayEl.textContent = Number(data.todayVisits || 0).toLocaleString('en-US');
-      if (rangeLabelEl) rangeLabelEl.textContent = RANGE_LABELS[data.range] || RANGE_LABELS['7d'];
+      if (rangeLabelEl) {
+        const base = RANGE_LABELS[data.range] || RANGE_LABELS['7d'];
+        rangeLabelEl.textContent = isEg ? `${base} (داخل مصر 🇪🇬)` : `${base} (حول العالم)`;
+      }
       if (citiesCountEl) citiesCountEl.textContent = Number(data.uniqueCities || 0).toLocaleString('en-US');
 
       if (topCityEl && topCityVisitsEl) {
         if (data.topCity && data.topCity.visits > 0) {
           const flag = countryCodeToFlag(data.topCity.country);
-          const cityName = data.topCity.city || 'زيارات محلية / غير محدد';
-          topCityEl.textContent = `${flag} ${cityName}`;
+          const rawCity = data.topCity.city || 'زيارات محلية / غير محدد';
+          const displayCity = data.topCity.country?.toUpperCase() === 'EG'
+            ? formatEgyptianCity(rawCity)
+            : rawCity;
+          topCityEl.textContent = `${flag} ${displayCity}`;
           topCityVisitsEl.textContent = `${Number(data.topCity.visits).toLocaleString('en-US')} زيارة مسجلة`;
         } else {
           topCityEl.textContent = '—';
@@ -1334,7 +1450,9 @@ Astro.response.headers.set('Cache-Control', 'no-store');
           const empty = document.createElement('div');
           empty.className = 'py-8 text-center text-xs text-slate-400';
           empty.textContent = dbConnected
-            ? 'لم تُسجّل زيارات بعد. ستظهر المدن هنا بمجرد زيارة الموقع.'
+            ? (isEg
+                ? 'لم تُسجّل زيارات من داخل مصر بعد في هذه الفترة. ستظهر المدن المصرية هنا بمجرد زيارة الموقع.'
+                : 'لم تُسجّل زيارات بعد في هذه الفترة.')
             : 'قاعدة بيانات D1 غير متصلة حالياً — اربط D1 لتسجيل الزيارات والمدن.';
           citiesContainer.append(empty);
         } else {
@@ -1357,9 +1475,14 @@ Astro.response.headers.set('Cache-Control', 'no-store');
             flagSpan.className = 'text-base leading-none shrink-0';
             flagSpan.textContent = countryCodeToFlag(item.country);
 
+            const rawCity = item.city || '';
+            const displayCity = item.country?.toUpperCase() === 'EG' && rawCity
+              ? formatEgyptianCity(rawCity)
+              : rawCity || 'زيارة محلية / غير محدد';
+
             const citySpan = document.createElement('span');
             citySpan.className = 'font-bold text-white truncate';
-            citySpan.textContent = item.city || 'زيارة محلية / غير محدد';
+            citySpan.textContent = displayCity;
 
             left.append(flagSpan, citySpan);
             if (item.country) {
@@ -1450,15 +1573,24 @@ Astro.response.headers.set('Cache-Control', 'no-store');
       }
     }
 
-    async function loadTrafficData(range = currentTrafficRange, showSuccessToast = false) {
+    async function loadTrafficData(
+      range = currentTrafficRange,
+      country = currentTrafficCountry,
+      showSuccessToast = false
+    ) {
       currentTrafficRange = range;
+      currentTrafficCountry = country;
       syncRangeButtons(range);
+      syncCountryButtons(country);
       refreshTrafficIcon?.classList.add('animate-spin');
 
       try {
-        const res = await fetch(`/api/traffic?range=${encodeURIComponent(range)}`, {
-          headers: { 'x-admin-key': getAdminKey() },
-        });
+        const res = await fetch(
+          `/api/traffic?range=${encodeURIComponent(range)}&country=${encodeURIComponent(country)}`,
+          {
+            headers: { 'x-admin-key': getAdminKey() },
+          }
+        );
         const data = await res.json();
         if (!res.ok) {
           throw new Error(data.error || 'تعذر تحميل إحصائيات الزيارات');
@@ -1478,12 +1610,19 @@ Astro.response.headers.set('Cache-Control', 'no-store');
     rangeButtons.forEach((btn) => {
       btn.addEventListener('click', () => {
         const range = btn.dataset.range || '7d';
-        loadTrafficData(range);
+        loadTrafficData(range, currentTrafficCountry);
+      });
+    });
+
+    countryButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const country = btn.dataset.country || 'EG';
+        loadTrafficData(currentTrafficRange, country);
       });
     });
 
     refreshTrafficBtn?.addEventListener('click', () => {
-      loadTrafficData(currentTrafficRange, true);
+      loadTrafficData(currentTrafficRange, currentTrafficCountry, true);
     });
 
     async function verifyKey(candidateKey) {

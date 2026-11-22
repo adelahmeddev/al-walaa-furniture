@@ -3,6 +3,10 @@ import { getRuntimeEnv, recordPageVisit } from './utils/db';
 
 const IGNORED_PATH_PREFIXES = ['/api/', '/admin', '/_astro/', '/_image', '/media/'];
 
+// Ignore automated search engine crawlers, bots, and security scanners from analytics
+const BOT_UA_REGEX =
+  /bot|crawl|spider|slurp|facebookexternalhit|whatsapp|telegram|preview|scanner|lighthouse|headless|semrush|ahrefs|uptime|monitor|pingdom|curl|wget|python|go-http|httpclient|cf-worker/i;
+
 export const onRequest = defineMiddleware(async (context, next) => {
   const response = await next();
 
@@ -19,6 +23,11 @@ export const onRequest = defineMiddleware(async (context, next) => {
     IGNORED_PATH_PREFIXES.some((prefix) => pathname.startsWith(prefix)) ||
     /\.[a-z0-9]+$/i.test(pathname)
   ) {
+    return response;
+  }
+
+  const userAgent = context.request.headers.get('user-agent') || '';
+  if (!userAgent || BOT_UA_REGEX.test(userAgent)) {
     return response;
   }
 
@@ -44,7 +53,6 @@ export const onRequest = defineMiddleware(async (context, next) => {
       context.request.headers.get('cf-ipcountry') ||
       ''
   );
-  const userAgent = context.request.headers.get('user-agent') || '';
 
   const promise = recordPageVisit(db, {
     path: pathname,

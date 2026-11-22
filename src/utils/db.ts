@@ -653,6 +653,7 @@ export interface TrafficPageItem {
 
 export interface TrafficStats {
   range: TrafficRange;
+  country: string;
   totalVisits: number;
   todayVisits: number;
   uniqueCities: number;
@@ -682,18 +683,42 @@ export async function recordPageVisit(
   }
 }
 
-function getDateRangeWhereClause(range: TrafficRange): string {
+function getTrafficFilterClauses(
+  range: TrafficRange,
+  countryFilter: string = 'EG'
+): { whereClause: string; todayWhereClause: string; isCountryFiltered: boolean; country: string } {
+  const norm = (countryFilter || 'EG').trim().toUpperCase();
+  const isCountryFiltered = norm !== 'ALL' && /^[A-Z]{2}$/.test(norm);
+  const country = isCountryFiltered ? norm : 'all';
+
+  const rangeConditions: string[] = [];
   switch (range) {
     case 'today':
-      return "WHERE visited_at >= datetime('now', 'start of day')";
+      rangeConditions.push("visited_at >= datetime('now', 'start of day')");
+      break;
     case '7d':
-      return "WHERE visited_at >= datetime('now', '-6 days', 'start of day')";
+      rangeConditions.push("visited_at >= datetime('now', '-6 days', 'start of day')");
+      break;
     case '30d':
-      return "WHERE visited_at >= datetime('now', '-29 days', 'start of day')";
+      rangeConditions.push("visited_at >= datetime('now', '-29 days', 'start of day')");
+      break;
     case 'all':
     default:
-      return '';
+      break;
   }
+
+  const whereConditions = [...rangeConditions];
+  const todayConditions = ["visited_at >= datetime('now', 'start of day')"];
+
+  if (isCountryFiltered) {
+    whereConditions.push(`UPPER(TRIM(country)) = '${country}'`);
+    todayConditions.push(`UPPER(TRIM(country)) = '${country}'`);
+  }
+
+  const whereClause = whereConditions.length > 0 ? `WHERE ${whereConditions.join(' AND ')}` : '';
+  const todayWhereClause = `WHERE ${todayConditions.join(' AND ')}`;
+
+  return { whereClause, todayWhereClause, isCountryFiltered, country };
 }
 
 function buildDailySeries(
@@ -723,16 +748,19 @@ function buildDailySeries(
 
 export async function getTrafficStats(
   db?: D1Database,
-  rawRange: string = '7d'
+  rawRange: string = '7d',
+  rawCountry: string = 'EG'
 ): Promise<TrafficStats> {
   const range: TrafficRange =
     rawRange === 'today' || rawRange === '7d' || rawRange === '30d' || rawRange === 'all'
       ? rawRange
       : '7d';
+  const { whereClause, todayWhereClause, country } = getTrafficFilterClauses(range, rawCountry);
 
   if (!db) {
     return {
       range,
+      country,
       totalVisits: 0,
       todayVisits: 0,
       uniqueCities: 0,
@@ -745,14 +773,13 @@ export async function getTrafficStats(
 
   try {
     await ensureSchemaAndSeed(db);
-    const whereClause = getDateRangeWhereClause(range);
 
     const [totalRow, todayRow, citiesRes, dailyRes, pagesRes] = await Promise.all([
       db
         .prepare(`SELECT COUNT(*) AS cnt FROM page_visits ${whereClause}`)
         .first<{ cnt: number }>(),
       db
-        .prepare("SELECT COUNT(*) AS cnt FROM page_visits WHERE visited_at >= datetime('now', 'start of day')")
+        .prepare(`SELECT COUNT(*) AS cnt FROM page_visits ${todayWhereClause}`)
         .first<{ cnt: number }>(),
       db
         .prepare(
@@ -796,6 +823,7 @@ export async function getTrafficStats(
 
     return {
       range,
+      country,
       totalVisits: Number(totalRow?.cnt || 0),
       todayVisits: Number(todayRow?.cnt || 0),
       uniqueCities: knownCities.length,
@@ -817,6 +845,7 @@ export async function getTrafficStats(
     console.error('D1 getTrafficStats error:', err);
     return {
       range,
+      country,
       totalVisits: 0,
       todayVisits: 0,
       uniqueCities: 0,
