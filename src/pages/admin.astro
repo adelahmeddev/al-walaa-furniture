@@ -53,7 +53,7 @@ Astro.response.headers.set('Cache-Control', 'no-store');
     href="https://fonts.googleapis.com/css2?family=Cairo:wght@700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap"
     rel="stylesheet"
   />
-  <style>
+  <style is:global>
     body { font-family: 'IBM Plex Sans Arabic', 'Cairo', system-ui, sans-serif; }
     h1, h2, h3 { font-family: 'Cairo', 'IBM Plex Sans Arabic', system-ui, sans-serif; }
     code, pre { font-family: 'JetBrains Mono', monospace; }
@@ -118,70 +118,88 @@ Astro.response.headers.set('Cache-Control', 'no-store');
       border-color: rgb(244 63 94 / 0.7);
     }
 
-    /* Branded Select Styling (Progressive Enhancement) */
-    .admin-select,
-    .admin-select::picker(select) {
-      appearance: base-select;
-    }
-
+    /* Branded Select Styling (Progressive Enhancement with dark fallback) */
     .admin-select {
-      background-color: rgb(2 6 23 / 0.9);
+      appearance: none;
+      background-color: #091224;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: left 0.65rem center;
       color: #f8fafc;
       border: 1px solid rgb(255 255 255 / 0.14);
       border-radius: 0.75rem;
-      padding: 0.5rem 0.75rem;
+      padding: 0.5rem 0.75rem 0.5rem 2rem;
       font-size: 0.75rem;
       font-weight: 700;
       cursor: pointer;
       min-height: 38px;
-      align-items: center;
-      gap: 0.5rem;
+      line-height: 1.25;
       transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    [dir='ltr'] .admin-select {
+      background-position: right 0.65rem center;
+      padding: 0.5rem 2rem 0.5rem 0.75rem;
     }
 
     .admin-select:hover,
     .admin-select:focus-visible {
       border-color: rgb(251 191 36 / 0.5);
-      background-color: rgb(15 23 42 / 0.95);
+      background-color: #0f1b33;
+      outline: none;
     }
 
-    .admin-select::picker(select) {
-      background-color: #0b1324;
-      color: #f8fafc;
-      border: 1px solid rgb(255 255 255 / 0.16);
-      border-radius: 0.875rem;
-      padding: 0.35rem;
-      margin-block: 0.35rem;
-      box-shadow: 0 20px 40px -12px rgb(0 0 0 / 0.75);
-    }
+    @supports (appearance: base-select) {
+      .admin-select,
+      .admin-select::picker(select) {
+        appearance: base-select;
+      }
 
-    .admin-select::picker-icon {
-      color: #94a3b8;
-      transition: rotate 0.18s ease;
-    }
+      .admin-select {
+        background-image: none;
+        padding: 0.5rem 0.75rem;
+        align-items: center;
+        gap: 0.5rem;
+      }
 
-    .admin-select:open::picker-icon {
-      rotate: 180deg;
-      color: #fbbf24;
-    }
+      .admin-select::picker(select) {
+        background-color: #0b1324;
+        color: #f8fafc;
+        border: 1px solid rgb(255 255 255 / 0.16);
+        border-radius: 0.875rem;
+        padding: 0.35rem;
+        margin-block: 0.35rem;
+        box-shadow: 0 20px 40px -12px rgb(0 0 0 / 0.75);
+      }
 
-    .admin-select option {
-      padding: 0.45rem 0.65rem;
-      border-radius: 0.5rem;
-      font-size: 0.75rem;
-      font-weight: 600;
-      color: #e2e8f0;
-      cursor: pointer;
-    }
+      .admin-select::picker-icon {
+        color: #94a3b8;
+        transition: rotate 0.18s ease;
+      }
 
-    .admin-select option:hover,
-    .admin-select option:checked {
-      background-color: rgb(245 158 11 / 0.18);
-      color: #fde68a;
-    }
+      .admin-select:open::picker-icon {
+        rotate: 180deg;
+        color: #fbbf24;
+      }
 
-    .admin-select option::checkmark {
-      color: #fbbf24;
+      .admin-select option {
+        padding: 0.45rem 0.65rem;
+        border-radius: 0.5rem;
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: #e2e8f0;
+        cursor: pointer;
+      }
+
+      .admin-select option:hover,
+      .admin-select option:checked {
+        background-color: rgb(245 158 11 / 0.18);
+        color: #fde68a;
+      }
+
+      .admin-select option::checkmark {
+        color: #fbbf24;
+      }
     }
 
     /* Responsive Data Table with Container Query Stacked Fallback */
@@ -214,14 +232,16 @@ Astro.response.headers.set('Cache-Control', 'no-store');
       font-size: 0.75rem;
       font-weight: 700;
       color: #94a3b8;
+      text-align: start;
       border-bottom: 1px solid rgb(255 255 255 / 0.1);
       white-space: nowrap;
     }
 
     .admin-table tbody th,
     .admin-table tbody td {
-      padding: 0.9rem 1rem;
+      padding: 1rem;
       vertical-align: middle;
+      text-align: start;
       border-bottom: 1px solid rgb(255 255 255 / 0.06);
     }
 
