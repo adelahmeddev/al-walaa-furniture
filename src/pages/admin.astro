@@ -105,6 +105,221 @@ Astro.response.headers.set('Cache-Control', 'no-store');
       -ms-overflow-style: none;
       scrollbar-width: none;
     }
+
+    /* Modern Browser UI Theming */
+    :root {
+      color-scheme: dark;
+      accent-color: #f59e0b;
+      scrollbar-color: #475569 #0b1324;
+    }
+
+    input:not(input[type="range"]):user-invalid,
+    textarea:user-invalid {
+      border-color: rgb(244 63 94 / 0.7);
+    }
+
+    /* Branded Select Styling (Progressive Enhancement) */
+    .admin-select,
+    .admin-select::picker(select) {
+      appearance: base-select;
+    }
+
+    .admin-select {
+      background-color: rgb(2 6 23 / 0.9);
+      color: #f8fafc;
+      border: 1px solid rgb(255 255 255 / 0.14);
+      border-radius: 0.75rem;
+      padding: 0.5rem 0.75rem;
+      font-size: 0.75rem;
+      font-weight: 700;
+      cursor: pointer;
+      min-height: 38px;
+      align-items: center;
+      gap: 0.5rem;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .admin-select:hover,
+    .admin-select:focus-visible {
+      border-color: rgb(251 191 36 / 0.5);
+      background-color: rgb(15 23 42 / 0.95);
+    }
+
+    .admin-select::picker(select) {
+      background-color: #0b1324;
+      color: #f8fafc;
+      border: 1px solid rgb(255 255 255 / 0.16);
+      border-radius: 0.875rem;
+      padding: 0.35rem;
+      margin-block: 0.35rem;
+      box-shadow: 0 20px 40px -12px rgb(0 0 0 / 0.75);
+    }
+
+    .admin-select::picker-icon {
+      color: #94a3b8;
+      transition: rotate 0.18s ease;
+    }
+
+    .admin-select:open::picker-icon {
+      rotate: 180deg;
+      color: #fbbf24;
+    }
+
+    .admin-select option {
+      padding: 0.45rem 0.65rem;
+      border-radius: 0.5rem;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: #e2e8f0;
+      cursor: pointer;
+    }
+
+    .admin-select option:hover,
+    .admin-select option:checked {
+      background-color: rgb(245 158 11 / 0.18);
+      color: #fde68a;
+    }
+
+    .admin-select option::checkmark {
+      color: #fbbf24;
+    }
+
+    /* Responsive Data Table with Container Query Stacked Fallback */
+    .admin-table-wrapper {
+      overflow: auto;
+      max-inline-size: 100%;
+      max-block-size: min(680px, 75vh);
+      container-type: inline-size;
+      border-radius: 1rem;
+      border: 1px solid rgb(255 255 255 / 0.1);
+      background: rgb(15 23 42 / 0.65);
+    }
+
+    .admin-table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      text-align: start;
+    }
+
+    .admin-table thead {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 2;
+      background: #0b1324;
+    }
+
+    .admin-table thead th {
+      padding: 0.85rem 1rem;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: #94a3b8;
+      border-bottom: 1px solid rgb(255 255 255 / 0.1);
+      white-space: nowrap;
+    }
+
+    .admin-table tbody th,
+    .admin-table tbody td {
+      padding: 0.9rem 1rem;
+      vertical-align: middle;
+      border-bottom: 1px solid rgb(255 255 255 / 0.06);
+    }
+
+    .admin-table tbody th {
+      position: sticky;
+      inset-inline-start: 0;
+      z-index: 1;
+      background: #0f172a;
+      font-weight: 700;
+      text-align: start;
+    }
+
+    .admin-table tbody tr:hover th,
+    .admin-table tbody tr:hover td {
+      background: #131f38;
+    }
+
+    @container (width < 760px) {
+      .admin-table,
+      .admin-table thead,
+      .admin-table tbody,
+      .admin-table tr,
+      .admin-table th,
+      .admin-table td {
+        display: block;
+      }
+
+      .admin-table thead {
+        display: none;
+      }
+
+      .admin-table tbody tr {
+        margin: 0.75rem;
+        border: 1px solid rgb(255 255 255 / 0.12);
+        border-radius: 1rem;
+        background: rgb(15 23 42 / 0.85);
+        overflow: hidden;
+      }
+
+      .admin-table tbody th {
+        position: sticky;
+        inset-block-start: 0;
+        z-index: 2;
+        background: #142038;
+        border-bottom: 1px solid rgb(255 255 255 / 0.1);
+      }
+
+      .admin-table tbody td {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        padding: 0.65rem 1rem;
+      }
+
+      .admin-table tbody td::before {
+        font-size: 0.7rem;
+        font-weight: 700;
+        color: #94a3b8;
+        flex-shrink: 0;
+      }
+
+      .admin-table tbody td:nth-child(2)::before {
+        content: var(--label-2, "التواصل") ": ";
+      }
+      .admin-table tbody td:nth-child(3)::before {
+        content: var(--label-3, "المصدر") ": ";
+      }
+      .admin-table tbody td:nth-child(4)::before {
+        content: var(--label-4, "الحالة") ": ";
+      }
+      .admin-table tbody td:nth-child(5)::before {
+        content: var(--label-5, "ملاحظات") ": ";
+      }
+      .admin-table tbody td:nth-child(6)::before {
+        content: var(--label-6, "إجراءات") ": ";
+      }
+    }
+
+    /* Native Modal Dialog Scroll Containment */
+    dialog:modal {
+      overscroll-behavior: contain;
+      max-width: min(26rem, calc(100vw - 2rem));
+      margin: auto;
+      padding: 0;
+      border: 1px solid rgb(255 255 255 / 0.14);
+      border-radius: 1.25rem;
+      background: #0b1324;
+      color: #f8fafc;
+      box-shadow: 0 25px 60px -15px rgb(0 0 0 / 0.85);
+    }
+
+    dialog::backdrop {
+      overflow: hidden;
+      overscroll-behavior: contain;
+      background: rgb(2 6 23 / 0.78);
+      backdrop-filter: blur(6px);
+    }
   </style>
 </head>
 <body class="dark-surface bg-[#050d1a] text-slate-100 min-h-screen overflow-x-hidden relative selection:bg-accent-400/30 selection:text-accent-200">
@@ -573,31 +788,82 @@ Astro.response.headers.set('Cache-Control', 'no-store');
         role="tabpanel"
         aria-labelledby="tab-btn-leads"
         data-tab-panel="leads"
-        class="hidden space-y-6 tab-panel-animate min-w-0"
+        class="hidden space-y-5 tab-panel-animate min-w-0"
       >
-        <section class="bg-slate-900/65 backdrop-blur-md border border-white/10 rounded-2xl p-4 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <h2 class="text-base sm:text-lg font-extrabold text-white flex items-center gap-2">
-              <Phone class="w-5 h-5 text-emerald-300" aria-hidden="true" />
-              <span>طلبات التسعير الواردة (CRM)</span>
-            </h2>
-            <p class="text-xs text-slate-300 mt-1">كل طلبات نموذج عرض السعر يتم حفظها هنا تلقائياً لعدم ضياع أي عميل</p>
+        <!-- CRM KPI Strip -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          <button
+            type="button"
+            data-lead-kpi-filter=""
+            class="text-start bg-slate-900/70 hover:bg-slate-900 border border-white/10 hover:border-white/25 rounded-2xl p-4 sm:p-5 transition-all"
+          >
+            <div class="text-xs font-bold text-slate-400">إجمالي الطلبات</div>
+            <div id="leads-kpi-total" class="text-2xl sm:text-3xl font-extrabold text-white mt-1.5 tabular-nums">0</div>
+          </button>
+          <button
+            type="button"
+            data-lead-kpi-filter="new"
+            class="text-start bg-slate-900/70 hover:bg-slate-900 border border-emerald-500/20 hover:border-emerald-400/40 rounded-2xl p-4 sm:p-5 transition-all"
+          >
+            <div class="text-xs font-bold text-emerald-300">طلبات جديدة</div>
+            <div id="leads-kpi-new" class="text-2xl sm:text-3xl font-extrabold text-emerald-300 mt-1.5 tabular-nums">0</div>
+          </button>
+          <button
+            type="button"
+            data-lead-kpi-filter="contacted"
+            class="text-start bg-slate-900/70 hover:bg-slate-900 border border-sky-500/20 hover:border-sky-400/40 rounded-2xl p-4 sm:p-5 transition-all"
+          >
+            <div class="text-xs font-bold text-sky-300">تم التواصل</div>
+            <div id="leads-kpi-contacted" class="text-2xl sm:text-3xl font-extrabold text-sky-300 mt-1.5 tabular-nums">0</div>
+          </button>
+          <button
+            type="button"
+            data-lead-kpi-filter="booked"
+            class="text-start bg-slate-900/70 hover:bg-slate-900 border border-amber-500/20 hover:border-amber-400/40 rounded-2xl p-4 sm:p-5 transition-all"
+          >
+            <div class="text-xs font-bold text-amber-300">تم الحجز</div>
+            <div id="leads-kpi-booked" class="text-2xl sm:text-3xl font-extrabold text-amber-300 mt-1.5 tabular-nums">0</div>
+          </button>
+        </div>
+
+        <!-- CRM Toolbar -->
+        <section class="bg-slate-900/65 backdrop-blur-md border border-white/10 rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div class="flex items-start gap-3">
+            <div class="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-400/25 text-emerald-300 flex items-center justify-center shrink-0">
+              <Phone class="w-5 h-5" aria-hidden="true" />
+            </div>
+            <div>
+              <h2 id="leads-table-caption" class="text-base sm:text-lg font-extrabold text-white">
+                طلبات التسعير الواردة (CRM)
+              </h2>
+              <p class="text-xs text-slate-300 mt-0.5">
+                إدارة ومتابعة العملاء المحتملين وتحديث حالة الحجز والرد السريع عبر واتساب
+              </p>
+            </div>
           </div>
-          <div class="flex flex-wrap items-center gap-2">
-            <select
-              id="leads-status-filter"
-              class="bg-slate-950/90 border border-white/15 rounded-xl px-3 py-2 text-xs font-bold text-white min-h-[40px]"
-            >
+
+          <div class="flex flex-wrap items-center gap-2.5">
+            <label for="leads-search-input" class="sr-only">بحث في الطلبات</label>
+            <input
+              id="leads-search-input"
+              type="search"
+              placeholder="ابحث بالهاتف أو المنطقة أو الملاحظة..."
+              class="w-full sm:w-64 bg-slate-950/90 border border-white/15 focus:border-accent-400/60 rounded-xl px-3.5 py-2 text-xs text-white placeholder:text-slate-400 min-h-[38px]"
+            />
+
+            <label for="leads-status-filter" class="sr-only">تصفية حسب الحالة</label>
+            <select id="leads-status-filter" class="admin-select" name="leads-status-filter">
               <option value="">جميع الحالات</option>
               <option value="new">جديد</option>
               <option value="contacted">تم التواصل</option>
               <option value="booked">تم الحجز</option>
               <option value="cancelled">ملغي</option>
             </select>
+
             <button
               type="button"
               id="refresh-leads-btn"
-              class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-white border border-white/10 min-h-[40px]"
+              class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-white border border-white/10 min-h-[38px] transition-colors"
             >
               <RefreshCw class="w-3.5 h-3.5" aria-hidden="true" />
               <span>تحديث</span>
@@ -605,12 +871,68 @@ Astro.response.headers.set('Cache-Control', 'no-store');
           </div>
         </section>
 
-        <div id="leads-list" class="space-y-3">
-          <div class="bg-slate-900/60 border border-white/10 rounded-2xl p-8 text-center text-xs text-slate-400">
-            جاري تحميل طلبات التسعير...
-          </div>
+        <!-- Responsive Semantic Data Table -->
+        <div
+          tabindex="0"
+          role="region"
+          aria-labelledby="leads-table-caption"
+          class="admin-table-wrapper"
+        >
+          <table
+            class="admin-table"
+            style="--label-2: 'التواصل'; --label-3: 'المصدر'; --label-4: 'الحالة'; --label-5: 'ملاحظات'; --label-6: 'إجراءات';"
+          >
+            <thead>
+              <tr>
+                <th scope="col">الطلب والمسار</th>
+                <th scope="col">التواصل السريع</th>
+                <th scope="col">المصدر / الصفحة</th>
+                <th scope="col">الحالة</th>
+                <th scope="col">ملاحظات المتابعة</th>
+                <th scope="col" class="text-end">إجراءات</th>
+              </tr>
+            </thead>
+            <tbody id="leads-list">
+              <tr>
+                <td colspan="6" class="py-10 text-center text-xs text-slate-400">
+                  جاري تحميل طلبات التسعير...
+                </td>
+              </tr>
+            </tbody>
+          </table>
         </div>
       </div>
+
+      <!-- Native Modal Dialog for Confirming Lead Deletion -->
+      <dialog id="confirm-delete-lead-dialog" closedby="any" aria-labelledby="confirm-delete-lead-title">
+        <div class="p-6 space-y-4">
+          <div class="space-y-1.5">
+            <h1 id="confirm-delete-lead-title" class="text-base font-extrabold text-white">
+              تأكيد حذف طلب التسعير
+            </h1>
+            <p id="confirm-delete-lead-desc" class="text-xs text-slate-300 leading-relaxed">
+              هل أنت متأكد من حذف هذا الطلب نهائياً؟ لا يمكن التراجع عن هذا الإجراء.
+            </p>
+          </div>
+          <form method="dialog" class="flex items-center justify-end gap-2.5 pt-2 border-t border-white/10">
+            <button
+              type="submit"
+              value="cancel"
+              autofocus
+              class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 border border-white/10 min-h-[38px]"
+            >
+              إلغاء
+            </button>
+            <button
+              type="submit"
+              value="delete"
+              class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-bold text-white min-h-[38px]"
+            >
+              حذف نهائي
+            </button>
+          </form>
+        </div>
+      </dialog>
 
       <!-- ========================================================= -->
       <!-- TAB 2: CONTACT & SOCIAL SETTINGS                          -->
@@ -1835,121 +2157,262 @@ Astro.response.headers.set('Cache-Control', 'no-store');
     // =========================================================
     const leadsListEl = document.getElementById('leads-list');
     const leadsStatusFilter = document.getElementById('leads-status-filter');
+    const leadsSearchInput = document.getElementById('leads-search-input');
     const refreshLeadsBtn = document.getElementById('refresh-leads-btn');
     const leadsNewBadge = document.getElementById('leads-new-badge');
+    const confirmDeleteDialog = document.getElementById('confirm-delete-lead-dialog');
+    const confirmDeleteDesc = document.getElementById('confirm-delete-lead-desc');
 
-    const LEAD_STATUS_META = {
-      new: { label: 'جديد', cls: 'bg-emerald-500/20 text-emerald-300 border-emerald-400/30' },
-      contacted: { label: 'تم التواصل', cls: 'bg-sky-500/20 text-sky-300 border-sky-400/30' },
-      booked: { label: 'تم الحجز', cls: 'bg-amber-500/20 text-amber-300 border-amber-400/30' },
-      cancelled: { label: 'ملغي', cls: 'bg-rose-500/20 text-rose-300 border-rose-400/30' },
-    };
+    let allLeadsCache = [];
+    let pendingDeleteLeadId = '';
+
+    // Progressive enhancement fallback for <dialog closedby="any">
+    if (confirmDeleteDialog && !('closedBy' in HTMLDialogElement.prototype)) {
+      const isOutside = (e, dlg) => {
+        const r = dlg.getBoundingClientRect();
+        return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+      };
+      let pressedOutside = false;
+      confirmDeleteDialog.addEventListener('pointerdown', (e) => {
+        pressedOutside = isOutside(e, confirmDeleteDialog);
+      });
+      confirmDeleteDialog.addEventListener('pointerup', (e) => {
+        if (pressedOutside && isOutside(e, confirmDeleteDialog)) {
+          confirmDeleteDialog.close('');
+        }
+      });
+    }
+
+    confirmDeleteDialog?.addEventListener('close', async () => {
+      const action = confirmDeleteDialog.returnValue;
+      confirmDeleteDialog.returnValue = '';
+      if (action !== 'delete' || !pendingDeleteLeadId) {
+        pendingDeleteLeadId = '';
+        return;
+      }
+      const targetId = pendingDeleteLeadId;
+      pendingDeleteLeadId = '';
+      try {
+        const res = await fetch(`/api/quotes?id=${encodeURIComponent(targetId)}`, {
+          method: 'DELETE',
+          headers: { 'x-admin-key': getAdminKey() },
+        });
+        if (res.ok) {
+          showToast('تم حذف الطلب بنجاح');
+          loadLeads(false);
+        }
+      } catch {}
+    });
+
+    function formatLeadDate(isoStr) {
+      if (!isoStr) return '—';
+      try {
+        const normalized = isoStr.includes('T') ? isoStr : `${isoStr.replace(' ', 'T')}Z`;
+        return new Intl.DateTimeFormat('ar-EG', {
+          month: 'short',
+          day: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+        }).format(new Date(normalized));
+      } catch {
+        return isoStr.slice(0, 16);
+      }
+    }
+
+    function normalizeWhatsAppPhone(raw) {
+      const digits = String(raw || '').replace(/\D/g, '');
+      if (!digits) return '';
+      if (digits.startsWith('01') && digits.length === 11) return `2${digits}`;
+      if (digits.startsWith('20')) return digits;
+      return digits;
+    }
+
+    function updateLeadsKpis(items) {
+      const total = items.length;
+      const countNew = items.filter((i) => i.status === 'new').length;
+      const countContacted = items.filter((i) => i.status === 'contacted').length;
+      const countBooked = items.filter((i) => i.status === 'booked').length;
+
+      const setNum = (id, val) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = val.toLocaleString('en-US');
+      };
+      setNum('leads-kpi-total', total);
+      setNum('leads-kpi-new', countNew);
+      setNum('leads-kpi-contacted', countContacted);
+      setNum('leads-kpi-booked', countBooked);
+
+      if (leadsNewBadge) {
+        leadsNewBadge.textContent = String(countNew);
+        leadsNewBadge.classList.toggle('hidden', countNew === 0);
+      }
+    }
+
+    async function saveLeadUpdate(id, status, notes, silent = false) {
+      try {
+        const res = await fetch('/api/quotes', {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-admin-key': getAdminKey(),
+          },
+          body: JSON.stringify({ id, status, notes }),
+        });
+        if (res.ok) {
+          if (!silent) showToast('تم تحديث حالة الطلب بنجاح');
+          loadLeads(false);
+        }
+      } catch {}
+    }
 
     async function loadLeads(showToastOnRefresh = false) {
       const key = getAdminKey();
       if (!key) return;
-      const status = leadsStatusFilter?.value || '';
       try {
-        const res = await fetch(`/api/quotes${status ? `?status=${encodeURIComponent(status)}` : ''}`, {
+        const res = await fetch('/api/quotes', {
           headers: { 'x-admin-key': key },
         });
         if (!res.ok) return;
         const data = await res.json();
-        const items = Array.isArray(data.items) ? data.items : [];
-        if (!status && leadsNewBadge) {
-          const newCount = items.filter((i) => i.status === 'new').length;
-          leadsNewBadge.textContent = String(newCount);
-          leadsNewBadge.classList.toggle('hidden', newCount === 0);
-        }
-        renderLeads(items);
+        allLeadsCache = Array.isArray(data.items) ? data.items : [];
+        updateLeadsKpis(allLeadsCache);
+        applyLeadFilters();
         if (showToastOnRefresh) showToast('تم تحديث قائمة طلبات التسعير');
       } catch {}
+    }
+
+    function applyLeadFilters() {
+      const status = leadsStatusFilter?.value || '';
+      const query = (leadsSearchInput?.value || '').trim().toLowerCase();
+
+      const filtered = allLeadsCache.filter((item) => {
+        if (status && item.status !== status) return false;
+        if (!query) return true;
+        const haystack = [
+          item.fromLocation,
+          item.toLocation,
+          item.moveSize,
+          item.phone,
+          item.notes,
+          item.utmSource,
+          item.utmCampaign,
+        ]
+          .join(' ')
+          .toLowerCase();
+        return haystack.includes(query);
+      });
+
+      renderLeads(filtered);
     }
 
     function renderLeads(items) {
       if (!leadsListEl) return;
       leadsListEl.replaceChildren();
+
       if (items.length === 0) {
-        const empty = document.createElement('div');
-        empty.className = 'bg-slate-900/60 border border-white/10 rounded-2xl p-8 text-center text-xs text-slate-400';
-        empty.textContent = 'لا توجد طلبات تسعير مسجلة حالياً.';
-        leadsListEl.append(empty);
+        const tr = document.createElement('tr');
+        const td = document.createElement('td');
+        td.colSpan = 6;
+        td.className = 'py-12 text-center text-xs text-slate-400';
+        td.textContent = allLeadsCache.length === 0
+          ? 'لا توجد طلبات تسعير مسجلة حالياً.'
+          : 'لا توجد نتائج مطابقة للبحث أو التصفية.';
+        tr.append(td);
+        leadsListEl.append(tr);
         return;
       }
 
       items.forEach((item) => {
-        const meta = LEAD_STATUS_META[item.status] || LEAD_STATUS_META.new;
-        const card = document.createElement('div');
-        card.className = 'bg-slate-900/75 border border-white/10 rounded-2xl p-4 sm:p-5 space-y-3';
+        const tr = document.createElement('tr');
 
-        const top = document.createElement('div');
-        top.className = 'flex flex-wrap items-center justify-between gap-2';
+        // 1. Sticky Row Header: Route, Size, Winch, Timestamp
+        const th = document.createElement('th');
+        th.scope = 'row';
+        th.className = 'min-w-[210px]';
 
-        const titleWrap = document.createElement('div');
-        titleWrap.className = 'flex flex-wrap items-center gap-2';
+        const routeDiv = document.createElement('div');
+        routeDiv.className = 'text-xs sm:text-sm font-extrabold text-white';
+        routeDiv.textContent = `${item.fromLocation} ← ${item.toLocation}`;
 
-        const badge = document.createElement('span');
-        badge.className = `px-2.5 py-1 rounded-full text-[11px] font-bold border ${meta.cls}`;
-        badge.textContent = meta.label;
+        const metaRow = document.createElement('div');
+        metaRow.className = 'flex flex-wrap items-center gap-1.5 mt-1.5';
 
-        const route = document.createElement('span');
-        route.className = 'text-sm font-extrabold text-white';
-        route.textContent = `${item.fromLocation} ← ${item.toLocation}`;
+        const sizeBadge = document.createElement('span');
+        sizeBadge.className = 'px-2 py-0.5 rounded-md bg-white/5 text-slate-200 border border-white/10 text-[11px] font-medium';
+        sizeBadge.textContent = item.moveSize;
+        metaRow.append(sizeBadge);
 
-        const size = document.createElement('span');
-        size.className = 'text-xs px-2 py-0.5 rounded-md bg-white/5 text-slate-200 border border-white/10';
-        size.textContent = item.moveSize;
-
-        titleWrap.append(badge, route, size);
         if (item.winchNeeded) {
-          const winch = document.createElement('span');
-          winch.className = 'text-xs px-2 py-0.5 rounded-md bg-accent-500/15 text-accent-200 border border-accent-400/20';
-          winch.textContent = item.winchNeeded;
-          titleWrap.append(winch);
+          const winchBadge = document.createElement('span');
+          winchBadge.className = 'px-2 py-0.5 rounded-md bg-accent-500/15 text-accent-200 border border-accent-400/20 text-[11px] font-medium';
+          winchBadge.textContent = item.winchNeeded;
+          metaRow.append(winchBadge);
         }
 
-        const dateEl = document.createElement('span');
-        dateEl.className = 'text-[11px] font-mono text-slate-400';
-        dateEl.dir = 'ltr';
-        dateEl.textContent = (item.createdAt || '').replace('T', ' ').slice(0, 16);
+        const timeDiv = document.createElement('div');
+        timeDiv.className = 'text-[11px] text-slate-400 mt-1.5 tabular-nums';
+        timeDiv.textContent = formatLeadDate(item.createdAt);
 
-        top.append(titleWrap, dateEl);
+        th.append(routeDiv, metaRow, timeDiv);
 
-        const details = document.createElement('div');
-        details.className = 'flex flex-wrap items-center gap-3 text-xs text-slate-300';
+        // 2. Contact Cell (Call + WhatsApp)
+        const tdContact = document.createElement('td');
+        const contactWrap = document.createElement('div');
+        contactWrap.className = 'flex flex-wrap items-center gap-1.5';
 
         if (item.phone) {
           const phoneLink = document.createElement('a');
           phoneLink.href = `tel:${item.phone}`;
           phoneLink.dir = 'ltr';
-          phoneLink.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-400/30 font-bold hover:bg-emerald-500/25';
-          phoneLink.textContent = `📞 ${item.phone}`;
-          details.append(phoneLink);
+          phoneLink.className = 'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-400/30 text-xs font-bold tabular-nums transition-colors';
+          phoneLink.textContent = item.phone;
+          contactWrap.append(phoneLink);
+
+          const waDigits = normalizeWhatsAppPhone(item.phone);
+          if (waDigits) {
+            const waLink = document.createElement('a');
+            const msg = `مرحباً، بخصوص طلب نقل الأثاث (${item.fromLocation} ← ${item.toLocation} - ${item.moveSize}) من شركة الولاء`;
+            waLink.href = `https://wa.me/${waDigits}?text=${encodeURIComponent(msg)}`;
+            waLink.target = '_blank';
+            waLink.rel = 'noopener noreferrer';
+            waLink.className = 'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-400/30 text-xs font-bold transition-colors';
+            waLink.textContent = 'واتساب';
+            contactWrap.append(waLink);
+          }
         } else {
           const noPhone = document.createElement('span');
-          noPhone.className = 'text-slate-400';
-          noPhone.textContent = 'بدون رقم هاتف (حوّل للواتساب مباشرة)';
-          details.append(noPhone);
+          noPhone.className = 'text-xs text-slate-400';
+          noPhone.textContent = 'واتساب مباشر';
+          contactWrap.append(noPhone);
         }
+        tdContact.append(contactWrap);
 
-        if (item.utmSource || item.utmCampaign) {
-          const utmBadge = document.createElement('span');
-          utmBadge.className = 'px-2 py-0.5 rounded-md bg-sky-500/15 text-sky-300 border border-sky-400/25 font-mono text-[11px]';
-          utmBadge.textContent = `UTM: ${item.utmSource || 'direct'}${item.utmCampaign ? ` / ${item.utmCampaign}` : ''}`;
-          details.append(utmBadge);
-        }
+        // 3. Source / UTM & Page Path
+        const tdSource = document.createElement('td');
+        const srcWrap = document.createElement('div');
+        srcWrap.className = 'flex flex-col gap-1 items-start';
+
+        const utmBadge = document.createElement('span');
+        utmBadge.className = item.utmSource
+          ? 'px-2 py-0.5 rounded-md bg-sky-500/15 text-sky-300 border border-sky-400/25 font-mono text-[11px] font-semibold'
+          : 'px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 border border-white/10 text-[11px]';
+        utmBadge.textContent = item.utmSource
+          ? `${item.utmSource}${item.utmCampaign ? ` / ${item.utmCampaign}` : ''}`
+          : 'مباشر / عضوي';
 
         const pathSpan = document.createElement('span');
         pathSpan.className = 'text-[11px] text-slate-400 font-mono';
         pathSpan.dir = 'ltr';
         pathSpan.textContent = item.pagePath || '/';
-        details.append(pathSpan);
 
-        const controls = document.createElement('div');
-        controls.className = 'flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-2 border-t border-white/10';
+        srcWrap.append(utmBadge, pathSpan);
+        tdSource.append(srcWrap);
 
+        // 4. Status Select (Auto-saves on change)
+        const tdStatus = document.createElement('td');
         const statusSelect = document.createElement('select');
-        statusSelect.className = 'bg-slate-950/90 border border-white/15 rounded-xl px-3 py-2 text-xs font-bold text-white min-h-[38px]';
+        statusSelect.className = 'admin-select w-full min-w-[125px]';
+        statusSelect.setAttribute('aria-label', 'حالة الطلب');
         [
           { v: 'new', l: 'جديد' },
           { v: 'contacted', l: 'تم التواصل' },
@@ -1962,58 +2425,71 @@ Astro.response.headers.set('Cache-Control', 'no-store');
           if (item.status === opt.v) o.selected = true;
           statusSelect.append(o);
         });
+        statusSelect.addEventListener('change', () => {
+          saveLeadUpdate(item.id, statusSelect.value, notesInput.value);
+        });
+        tdStatus.append(statusSelect);
 
+        // 5. Notes Input
+        const tdNotes = document.createElement('td');
         const notesInput = document.createElement('input');
         notesInput.type = 'text';
         notesInput.value = item.notes || '';
-        notesInput.placeholder = 'أضف ملاحظة متابعة...';
-        notesInput.className = 'flex-1 bg-slate-950/80 border border-white/15 rounded-xl px-3 py-2 text-xs text-white placeholder:text-slate-500 min-h-[38px]';
+        notesInput.placeholder = 'أضف ملاحظة...';
+        notesInput.setAttribute('aria-label', 'ملاحظات المتابعة');
+        notesInput.className = 'w-full min-w-[170px] bg-slate-950/85 border border-white/15 focus:border-accent-400/60 rounded-xl px-3 py-2 text-xs text-white placeholder:text-slate-500 min-h-[38px]';
+        notesInput.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            saveLeadUpdate(item.id, statusSelect.value, notesInput.value);
+          }
+        });
+        tdNotes.append(notesInput);
+
+        // 6. Actions (Save + Confirm Delete Dialog)
+        const tdActions = document.createElement('td');
+        const actWrap = document.createElement('div');
+        actWrap.className = 'flex items-center justify-end gap-1.5';
 
         const saveBtn = document.createElement('button');
         saveBtn.type = 'button';
-        saveBtn.className = 'px-3.5 py-2 rounded-xl bg-accent-500/20 hover:bg-accent-500/30 text-accent-200 border border-accent-400/30 text-xs font-bold min-h-[38px]';
+        saveBtn.className = 'px-3 py-2 rounded-xl bg-accent-500/20 hover:bg-accent-500/30 text-accent-200 border border-accent-400/30 text-xs font-bold min-h-[38px] transition-colors';
         saveBtn.textContent = 'حفظ';
-        saveBtn.addEventListener('click', async () => {
-          const res = await fetch('/api/quotes', {
-            method: 'PATCH',
-            headers: {
-              'Content-Type': 'application/json',
-              'x-admin-key': getAdminKey(),
-            },
-            body: JSON.stringify({
-              id: item.id,
-              status: statusSelect.value,
-              notes: notesInput.value,
-            }),
-          });
-          if (res.ok) {
-            showToast('تم تحديث حالة الطلب بنجاح');
-            loadLeads(false);
-          }
+        saveBtn.addEventListener('click', () => {
+          saveLeadUpdate(item.id, statusSelect.value, notesInput.value);
         });
 
         const delBtn = document.createElement('button');
         delBtn.type = 'button';
-        delBtn.className = 'px-3 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-400/25 text-xs font-bold min-h-[38px]';
+        delBtn.className = 'px-3 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-400/25 text-xs font-bold min-h-[38px] transition-colors';
         delBtn.textContent = 'حذف';
-        delBtn.addEventListener('click', async () => {
-          const res = await fetch(`/api/quotes?id=${encodeURIComponent(item.id)}`, {
-            method: 'DELETE',
-            headers: { 'x-admin-key': getAdminKey() },
-          });
-          if (res.ok) {
-            showToast('تم حذف الطلب');
-            loadLeads(false);
+        delBtn.addEventListener('click', () => {
+          pendingDeleteLeadId = item.id;
+          if (confirmDeleteDesc) {
+            confirmDeleteDesc.textContent = `هل أنت متأكد من حذف طلب "${item.fromLocation} ← ${item.toLocation}"؟ لا يمكن التراجع عن هذا الإجراء.`;
+          }
+          if (confirmDeleteDialog && typeof confirmDeleteDialog.showModal === 'function') {
+            confirmDeleteDialog.showModal();
           }
         });
 
-        controls.append(statusSelect, notesInput, saveBtn, delBtn);
-        card.append(top, details, controls);
-        leadsListEl.append(card);
+        actWrap.append(saveBtn, delBtn);
+        tdActions.append(actWrap);
+
+        tr.append(th, tdContact, tdSource, tdStatus, tdNotes, tdActions);
+        leadsListEl.append(tr);
       });
     }
 
-    leadsStatusFilter?.addEventListener('change', () => loadLeads(false));
+    document.querySelectorAll('[data-lead-kpi-filter]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const val = btn.getAttribute('data-lead-kpi-filter') || '';
+        if (leadsStatusFilter) leadsStatusFilter.value = val;
+        applyLeadFilters();
+      });
+    });
+    leadsStatusFilter?.addEventListener('change', applyLeadFilters);
+    leadsSearchInput?.addEventListener('input', applyLeadFilters);
     refreshLeadsBtn?.addEventListener('click', () => loadLeads(true));
 
     (async () => {
