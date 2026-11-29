@@ -1,7 +1,24 @@
 ---
 import { useTranslations } from '../i18n/ui';
 import { buildWhatsAppLink, getInitialSettings, type SiteSettings } from '../utils/settings';
-import { Truck, ShieldCheck, Star, Phone, MessageCircle, CheckCircle2, MapPin, ChevronDown } from '@lucide/astro';
+import {
+  Truck,
+  ShieldCheck,
+  Star,
+  Phone,
+  MessageCircle,
+  CheckCircle2,
+  MapPin,
+  ChevronDown,
+  ArrowRight,
+  ArrowLeft,
+  Lock,
+  X,
+  AlertCircle,
+  Calendar,
+  Building2,
+  Sparkles,
+} from '@lucide/astro';
 
 interface Props {
   lang: 'ar' | 'en';
@@ -18,6 +35,14 @@ const defaultMessage = isAr
   : 'Hello, I would like to book a furniture moving service with the 20% discount';
 const whatsappLink = buildWhatsAppLink(settings.whatsappNumber, defaultMessage);
 
+// Deterministic daily counter for social proof / urgency banner
+const daySeed = Math.floor(Date.now() / 86400000);
+const bookedCount = 12 + (daySeed % 7);
+const remainingSlots = 2 + ((daySeed * 3) % 4);
+const urgencyText = t('hero.quote.urgency')
+  .replace('{n}', String(bookedCount))
+  .replace('{r}', String(remainingSlots));
+
 const locations = [
   { value: isAr ? 'القاهرة' : 'Cairo', label: t('hero.loc.cairo') },
   { value: isAr ? 'الجيزة' : 'Giza', label: t('hero.loc.giza') },
@@ -28,10 +53,24 @@ const locations = [
 ];
 
 const roomSizes = [
-  { value: t('hero.quote.rooms2'), label: t('hero.quote.rooms2') },
+  { value: t('hero.quote.rooms2'), label: t('hero.quote.rooms2'), selected: true },
   { value: t('hero.quote.rooms1'), label: t('hero.quote.rooms1') },
   { value: t('hero.quote.rooms3'), label: t('hero.quote.rooms3') },
   { value: t('hero.quote.rooms4'), label: t('hero.quote.rooms4') },
+];
+
+const floorOptions = [
+  { value: 'ground', label: t('hero.quote.floor.ground') },
+  { value: 'low', label: t('hero.quote.floor.low') },
+  { value: 'mid', label: t('hero.quote.floor.mid'), selected: true },
+  { value: 'high', label: t('hero.quote.floor.high') },
+];
+
+const moveDateOptions = [
+  { value: 'week', label: t('hero.quote.date.week'), selected: true },
+  { value: 'flexible', label: t('hero.quote.date.flexible') },
+  { value: 'twoWeeks', label: t('hero.quote.date.twoWeeks') },
+  { value: 'month', label: t('hero.quote.date.month') },
 ];
 ---
 
@@ -127,140 +166,407 @@ const roomSizes = [
         </div>
       </div>
 
-      <!-- Right/End Column: Instant Estimate Calculator Card -->
+      <!-- Right/End Column: Modern Multi-Step Quote Wizard Card -->
       <div class="lg:col-span-5">
-        <div class="light-surface bg-white text-slate-900 rounded-2xl p-4 sm:p-7 shadow-elevated border border-stone-200">
-          <div class="flex items-center justify-between gap-2 mb-2.5 sm:mb-3">
-            <span class="inline-flex items-center px-2.5 py-1 rounded-md bg-accent-50 text-accent-700 border border-accent-200 text-xs font-bold">
-              {t('hero.quote.offer')}
+        <div class="light-surface bg-white text-slate-900 rounded-2xl p-4 sm:p-6 shadow-elevated border border-stone-200">
+          
+          <!-- Urgency Banner with Daily Deterministic Counter -->
+          <div
+            id="quote-urgency-banner"
+            class="flex items-center gap-2 p-2.5 sm:p-3 mb-3.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-950 text-xs sm:text-sm font-bold"
+            role="status"
+            aria-live="polite"
+          >
+            <span class="inline-block shrink-0 animate-pulse text-base" aria-hidden="true">🔥</span>
+            <span class="leading-snug">{urgencyText}</span>
+          </div>
+
+          <!-- Card Header & Offer Pill -->
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-accent-50 text-accent-700 border border-accent-200 text-xs font-bold">
+              <Sparkles class="w-3.5 h-3.5 text-accent-600" aria-hidden="true" />
+              <span>{t('hero.quote.offer')}</span>
+            </span>
+            <span id="step-sr-counter" class="text-xs font-semibold text-slate-500" aria-live="polite">
+              {t('hero.quote.step').replace('{current}', '1').replace('{total}', '3')}
             </span>
           </div>
 
-          <h2 class="text-lg sm:text-2xl font-bold text-primary-900 tracking-tight">
+          <h2 class="text-lg sm:text-xl font-bold text-primary-900 tracking-tight">
             {t('hero.quote.title')}
           </h2>
-          <p class="text-xs sm:text-sm text-slate-600 mt-1 sm:mt-1.5 mb-4 sm:mb-5 leading-relaxed">
+          <p class="text-xs sm:text-sm text-slate-600 mt-0.5 mb-4 leading-relaxed">
             {t('hero.quote.subtitle')}
           </p>
 
-          <form id="quote-form" class="space-y-3 sm:space-y-4">
-            <!-- Pickup & Dropoff Locations -->
-            <div class="grid grid-cols-2 gap-2.5 sm:gap-3.5">
-              <div>
-                <label for="from-location" class="flex items-center gap-1 text-[11px] sm:text-xs font-bold text-slate-700 mb-1">
-                  <MapPin class="w-3.5 h-3.5 text-accent shrink-0" aria-hidden="true" />
-                  <span class="truncate">{t('hero.quote.from')}</span>
-                </label>
-                <div class="relative">
-                  <select
-                    id="from-location"
-                    name="from"
-                    class="w-full appearance-none bg-surface-warm border border-stone-300 rounded-xl ps-2.5 sm:ps-3 pe-8 sm:pe-9 py-2.5 min-h-[44px] sm:min-h-[46px] text-xs sm:text-sm font-medium text-slate-900 focus:border-accent"
-                  >
-                    {locations.map((loc, idx) => (
-                      <option value={loc.value} selected={idx === 0}>{loc.label}</option>
-                    ))}
-                  </select>
-                  <ChevronDown class="w-4 h-4 text-slate-600 pointer-events-none absolute top-1/2 -translate-y-1/2 end-2.5 sm:end-3" aria-hidden="true" />
+          <!-- 3-Step Semantic Progress Tracker -->
+          <nav aria-label="مراحل طلب عرض السعر" class="mb-5">
+            <ol class="flex items-center justify-between relative gap-1 sm:gap-2">
+              <!-- Connecting Line -->
+              <div class="absolute top-4 sm:top-4.5 inset-x-6 sm:inset-x-8 h-1 bg-stone-200 rounded-full -z-0" aria-hidden="true">
+                <div id="step-progress-fill" class="h-full bg-accent rounded-full transition-all duration-300" style="width: 0%;"></div>
+              </div>
+
+              <!-- Step 1 Indicator -->
+              <li id="step-nav-1" class="step-indicator relative z-10 flex flex-col items-center flex-1" aria-current="step">
+                <span class="step-badge w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center text-xs sm:text-sm font-bold transition-all bg-accent text-white shadow-sm ring-4 ring-white">
+                  1
+                </span>
+                <span class="step-label text-[11px] sm:text-xs font-bold mt-1.5 text-primary-900 transition-colors">
+                  {t('hero.quote.stepRoute')}
+                </span>
+              </li>
+
+              <!-- Step 2 Indicator -->
+              <li id="step-nav-2" class="step-indicator relative z-10 flex flex-col items-center flex-1">
+                <span class="step-badge w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center text-xs sm:text-sm font-bold transition-all bg-stone-200 text-slate-600 shadow-sm ring-4 ring-white">
+                  2
+                </span>
+                <span class="step-label text-[11px] sm:text-xs font-medium mt-1.5 text-slate-500 transition-colors">
+                  {t('hero.quote.stepDetails')}
+                </span>
+              </li>
+
+              <!-- Step 3 Indicator -->
+              <li id="step-nav-3" class="step-indicator relative z-10 flex flex-col items-center flex-1">
+                <span class="step-badge w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center text-xs sm:text-sm font-bold transition-all bg-stone-200 text-slate-600 shadow-sm ring-4 ring-white">
+                  3
+                </span>
+                <span class="step-label text-[11px] sm:text-xs font-medium mt-1.5 text-slate-500 transition-colors">
+                  {t('hero.quote.stepContact')}
+                </span>
+              </li>
+            </ol>
+          </nav>
+
+          <!-- The Wizard Form -->
+          <form id="quote-form" novalidate class="space-y-4">
+            
+            <!-- STEP 1: ROUTE & SUB-AREAS -->
+            <div id="step-panel-1" class="step-panel space-y-3.5">
+              <div class="grid grid-cols-2 gap-2.5 sm:gap-3">
+                <!-- From Governorate -->
+                <div>
+                  <label for="from-location" class="flex items-center gap-1 text-[11px] sm:text-xs font-bold text-slate-700 mb-1">
+                    <MapPin class="w-3.5 h-3.5 text-accent shrink-0" aria-hidden="true" />
+                    <span class="truncate">{t('hero.quote.from')}</span>
+                  </label>
+                  <div class="relative">
+                    <select
+                      id="from-location"
+                      name="from"
+                      class="w-full appearance-none bg-surface-warm border border-stone-300 rounded-xl ps-2.5 sm:ps-3 pe-8 sm:pe-9 py-2.5 min-h-[46px] text-xs sm:text-sm font-medium text-slate-900 focus:border-accent"
+                    >
+                      {locations.map((loc, idx) => (
+                        <option value={loc.value} selected={idx === 0}>{loc.label}</option>
+                      ))}
+                    </select>
+                    <ChevronDown class="w-4 h-4 text-slate-600 pointer-events-none absolute top-1/2 -translate-y-1/2 end-2.5 sm:end-3" aria-hidden="true" />
+                  </div>
+                </div>
+
+                <!-- To Governorate -->
+                <div>
+                  <label for="to-location" class="flex items-center gap-1 text-[11px] sm:text-xs font-bold text-slate-700 mb-1">
+                    <MapPin class="w-3.5 h-3.5 text-whatsapp shrink-0" aria-hidden="true" />
+                    <span class="truncate">{t('hero.quote.to')}</span>
+                  </label>
+                  <div class="relative">
+                    <select
+                      id="to-location"
+                      name="to"
+                      class="w-full appearance-none bg-surface-warm border border-stone-300 rounded-xl ps-2.5 sm:ps-3 pe-8 sm:pe-9 py-2.5 min-h-[46px] text-xs sm:text-sm font-medium text-slate-900 focus:border-accent"
+                    >
+                      {locations.map((loc, idx) => (
+                        <option value={loc.value} selected={idx === 1}>{loc.label}</option>
+                      ))}
+                    </select>
+                    <ChevronDown class="w-4 h-4 text-slate-600 pointer-events-none absolute top-1/2 -translate-y-1/2 end-2.5 sm:end-3" aria-hidden="true" />
+                  </div>
                 </div>
               </div>
 
-              <div>
-                <label for="to-location" class="flex items-center gap-1 text-[11px] sm:text-xs font-bold text-slate-700 mb-1">
-                  <MapPin class="w-3.5 h-3.5 text-whatsapp shrink-0" aria-hidden="true" />
-                  <span class="truncate">{t('hero.quote.to')}</span>
-                </label>
-                <div class="relative">
-                  <select
-                    id="to-location"
-                    name="to"
-                    class="w-full appearance-none bg-surface-warm border border-stone-300 rounded-xl ps-2.5 sm:ps-3 pe-8 sm:pe-9 py-2.5 min-h-[44px] sm:min-h-[46px] text-xs sm:text-sm font-medium text-slate-900 focus:border-accent"
-                  >
-                    {locations.map((loc, idx) => (
-                      <option value={loc.value} selected={idx === 1}>{loc.label}</option>
-                    ))}
-                  </select>
-                  <ChevronDown class="w-4 h-4 text-slate-600 pointer-events-none absolute top-1/2 -translate-y-1/2 end-2.5 sm:end-3" aria-hidden="true" />
+              <!-- Dynamic Sub-areas / Districts -->
+              <div class="grid grid-cols-2 gap-2.5 sm:gap-3">
+                <!-- From District -->
+                <div>
+                  <label for="from-subarea" class="block text-[11px] sm:text-xs font-bold text-slate-700 mb-1 truncate">
+                    {t('hero.quote.subFrom')}
+                  </label>
+                  <div class="relative">
+                    <select
+                      id="from-subarea"
+                      name="fromSub"
+                      class="w-full appearance-none bg-surface-warm border border-stone-300 rounded-xl ps-2.5 sm:ps-3 pe-8 sm:pe-9 py-2.5 min-h-[46px] text-xs sm:text-sm font-medium text-slate-900 focus:border-accent"
+                    >
+                      <option value="">{t('hero.quote.subAreaSelect')}</option>
+                    </select>
+                    <ChevronDown class="w-4 h-4 text-slate-600 pointer-events-none absolute top-1/2 -translate-y-1/2 end-2.5 sm:end-3" aria-hidden="true" />
+                  </div>
+                </div>
+
+                <!-- To District -->
+                <div>
+                  <label for="to-subarea" class="block text-[11px] sm:text-xs font-bold text-slate-700 mb-1 truncate">
+                    {t('hero.quote.subTo')}
+                  </label>
+                  <div class="relative">
+                    <select
+                      id="to-subarea"
+                      name="toSub"
+                      class="w-full appearance-none bg-surface-warm border border-stone-300 rounded-xl ps-2.5 sm:ps-3 pe-8 sm:pe-9 py-2.5 min-h-[46px] text-xs sm:text-sm font-medium text-slate-900 focus:border-accent"
+                    >
+                      <option value="">{t('hero.quote.subAreaSelect')}</option>
+                    </select>
+                    <ChevronDown class="w-4 h-4 text-slate-600 pointer-events-none absolute top-1/2 -translate-y-1/2 end-2.5 sm:end-3" aria-hidden="true" />
+                  </div>
                 </div>
               </div>
-            </div>
 
-            <!-- Move Size -->
-            <div>
-              <label for="move-size" class="block text-xs font-bold text-slate-700 mb-1.5">
-                {t('hero.quote.rooms')}
-              </label>
-              <div class="relative">
-                <select
-                  id="move-size"
-                  name="size"
-                  class="w-full appearance-none bg-surface-warm border border-stone-300 rounded-xl ps-3 pe-9 py-2.5 min-h-[46px] text-sm font-medium text-slate-900 focus:border-accent"
+              <!-- Route Validation Error Message -->
+              <div
+                id="route-error"
+                class="hidden text-xs text-red-700 bg-red-50 border border-red-200 rounded-xl p-3 font-medium flex items-center gap-2"
+                role="alert"
+                aria-live="assertive"
+              >
+                <AlertCircle class="w-4 h-4 text-red-600 shrink-0" aria-hidden="true" />
+                <span>{t('hero.quote.sameRouteError')}</span>
+              </div>
+
+              <!-- Step 1 Action Button -->
+              <div class="pt-2">
+                <button
+                  type="button"
+                  id="step-1-next"
+                  class="w-full bg-primary-800 hover:bg-primary-900 active:scale-[0.99] text-white font-bold py-3.5 px-4 rounded-xl shadow-sm transition-all flex items-center justify-center gap-2 text-sm sm:text-base min-h-[50px]"
                 >
-                  {roomSizes.map((size) => (
-                    <option value={size.value}>{size.label}</option>
-                  ))}
-                </select>
-                <ChevronDown class="w-4 h-4 text-slate-600 pointer-events-none absolute top-1/2 -translate-y-1/2 end-3" aria-hidden="true" />
+                  <span>{t('hero.quote.next')}</span>
+                  {isAr ? (
+                    <ArrowLeft class="w-4 h-4 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <ArrowRight class="w-4 h-4 shrink-0" aria-hidden="true" />
+                  )}
+                </button>
               </div>
             </div>
 
-            <!-- Hydraulic Winch Selection -->
-            <fieldset>
-              <legend class="block text-xs font-bold text-slate-700 mb-1.5">
-                {t('hero.quote.winch')}
-              </legend>
-              <div class="grid grid-cols-2 gap-2.5">
-                <label class="flex items-center gap-2 p-3 min-h-[46px] rounded-xl border border-stone-300 bg-surface-warm hover:border-accent cursor-pointer transition-colors text-xs font-semibold text-slate-800 has-[:checked]:border-accent has-[:checked]:bg-accent-50">
-                  <input
-                    type="radio"
-                    name="winch-opt"
-                    value={t('hero.quote.winchYes')}
-                    checked
-                    class="w-4 h-4 shrink-0"
-                  />
-                  <span>{t('hero.quote.winchYes')}</span>
+            <!-- STEP 2: MOVE DETAILS & WINCH OPTIMIZATION -->
+            <div id="step-panel-2" class="step-panel space-y-3.5" hidden>
+              <!-- Move Size Select -->
+              <div>
+                <label for="move-size" class="block text-xs font-bold text-slate-700 mb-1.5">
+                  {t('hero.quote.rooms')}
                 </label>
-                <label class="flex items-center gap-2 p-3 min-h-[46px] rounded-xl border border-stone-300 bg-surface-warm hover:border-accent cursor-pointer transition-colors text-xs font-semibold text-slate-800 has-[:checked]:border-accent has-[:checked]:bg-accent-50">
-                  <input
-                    type="radio"
-                    name="winch-opt"
-                    value={t('hero.quote.winchNo')}
-                    class="w-4 h-4 shrink-0"
-                  />
-                  <span>{t('hero.quote.winchNo')}</span>
-                </label>
+                <div class="relative">
+                  <select
+                    id="move-size"
+                    name="size"
+                    class="w-full appearance-none bg-surface-warm border border-stone-300 rounded-xl ps-3 pe-9 py-2.5 min-h-[46px] text-xs sm:text-sm font-medium text-slate-900 focus:border-accent"
+                  >
+                    {roomSizes.map((size) => (
+                      <option value={size.value} selected={size.selected}>{size.label}</option>
+                    ))}
+                  </select>
+                  <ChevronDown class="w-4 h-4 text-slate-600 pointer-events-none absolute top-1/2 -translate-y-1/2 end-3" aria-hidden="true" />
+                </div>
               </div>
-            </fieldset>
 
-            <!-- Optional Phone for Callback -->
-            <div>
-              <label for="quote-phone" class="block text-xs font-bold text-slate-700 mb-1.5">
-                {isAr ? 'رقم الموبايل (اختياري للمتابعة السريعة)' : 'Mobile Number (optional for fast callback)'}
-              </label>
-              <input
-                id="quote-phone"
-                name="phone"
-                type="tel"
-                dir="ltr"
-                autocomplete="tel"
-                placeholder={isAr ? '010xxxxxxxx' : '+20 10x xxx xxxx'}
-                class="w-full bg-surface-warm border border-stone-300 rounded-xl px-3 py-2.5 min-h-[44px] text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:border-accent text-start"
-              />
+              <!-- Floor Select -->
+              <div>
+                <label for="move-floor" class="flex items-center gap-1.5 text-xs font-bold text-slate-700 mb-1.5">
+                  <Building2 class="w-3.5 h-3.5 text-accent shrink-0" aria-hidden="true" />
+                  <span>{t('hero.quote.floor')}</span>
+                </label>
+                <div class="relative">
+                  <select
+                    id="move-floor"
+                    name="floor"
+                    class="w-full appearance-none bg-surface-warm border border-stone-300 rounded-xl ps-3 pe-9 py-2.5 min-h-[46px] text-xs sm:text-sm font-medium text-slate-900 focus:border-accent"
+                  >
+                    {floorOptions.map((opt) => (
+                      <option value={opt.value} selected={opt.selected}>{opt.label}</option>
+                    ))}
+                  </select>
+                  <ChevronDown class="w-4 h-4 text-slate-600 pointer-events-none absolute top-1/2 -translate-y-1/2 end-3" aria-hidden="true" />
+                </div>
+              </div>
+
+              <!-- Auto-Hoist Winch Hint Banner -->
+              <div
+                id="winch-hint"
+                class="p-2.5 sm:p-3 rounded-xl border text-xs font-semibold flex items-center gap-2 transition-all bg-amber-50 border-amber-200 text-amber-900"
+                role="status"
+                aria-live="polite"
+              >
+                <Truck class="w-4 h-4 text-amber-700 shrink-0" aria-hidden="true" />
+                <span id="winch-hint-text">{t('hero.quote.floor.hintMid')}</span>
+              </div>
+
+              <!-- Winch Radio Options -->
+              <fieldset>
+                <legend class="block text-xs font-bold text-slate-700 mb-1.5">
+                  {t('hero.quote.winch')}
+                </legend>
+                <div class="grid grid-cols-2 gap-2.5">
+                  <label class="flex items-center gap-2 p-2.5 min-h-[44px] rounded-xl border border-stone-300 bg-surface-warm hover:border-accent cursor-pointer transition-colors text-xs font-semibold text-slate-800 has-[:checked]:border-accent has-[:checked]:bg-accent-50">
+                    <input
+                      type="radio"
+                      id="winch-yes"
+                      name="winch-opt"
+                      value={t('hero.quote.winchYes')}
+                      checked
+                      class="w-4 h-4 shrink-0"
+                    />
+                    <span>{t('hero.quote.winchYes')}</span>
+                  </label>
+                  <label class="flex items-center gap-2 p-2.5 min-h-[44px] rounded-xl border border-stone-300 bg-surface-warm hover:border-accent cursor-pointer transition-colors text-xs font-semibold text-slate-800 has-[:checked]:border-accent has-[:checked]:bg-accent-50">
+                    <input
+                      type="radio"
+                      id="winch-no"
+                      name="winch-opt"
+                      value={t('hero.quote.winchNo')}
+                      class="w-4 h-4 shrink-0"
+                    />
+                    <span>{t('hero.quote.winchNo')}</span>
+                  </label>
+                </div>
+              </fieldset>
+
+              <!-- Expected Move Date -->
+              <div>
+                <label for="move-date" class="flex items-center gap-1.5 text-xs font-bold text-slate-700 mb-1.5">
+                  <Calendar class="w-3.5 h-3.5 text-accent shrink-0" aria-hidden="true" />
+                  <span>{t('hero.quote.moveDate')}</span>
+                </label>
+                <div class="relative">
+                  <select
+                    id="move-date"
+                    name="moveDate"
+                    class="w-full appearance-none bg-surface-warm border border-stone-300 rounded-xl ps-3 pe-9 py-2.5 min-h-[46px] text-xs sm:text-sm font-medium text-slate-900 focus:border-accent"
+                  >
+                    {moveDateOptions.map((opt) => (
+                      <option value={opt.value} selected={opt.selected}>{opt.label}</option>
+                    ))}
+                  </select>
+                  <ChevronDown class="w-4 h-4 text-slate-600 pointer-events-none absolute top-1/2 -translate-y-1/2 end-3" aria-hidden="true" />
+                </div>
+              </div>
+
+              <!-- Step 2 Actions -->
+              <div class="grid grid-cols-2 gap-2.5 pt-2">
+                <button
+                  type="button"
+                  id="step-2-back"
+                  class="w-full bg-stone-100 hover:bg-stone-200 active:scale-[0.99] text-slate-800 font-bold py-3 px-3 rounded-xl transition-all flex items-center justify-center gap-1.5 text-sm min-h-[48px]"
+                >
+                  {isAr ? (
+                    <ArrowRight class="w-4 h-4 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <ArrowLeft class="w-4 h-4 shrink-0" aria-hidden="true" />
+                  )}
+                  <span>{t('hero.quote.back')}</span>
+                </button>
+                <button
+                  type="button"
+                  id="step-2-next"
+                  class="w-full bg-primary-800 hover:bg-primary-900 active:scale-[0.99] text-white font-bold py-3 px-3 rounded-xl shadow-sm transition-all flex items-center justify-center gap-1.5 text-sm min-h-[48px]"
+                >
+                  <span>{t('hero.quote.next')}</span>
+                  {isAr ? (
+                    <ArrowLeft class="w-4 h-4 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <ArrowRight class="w-4 h-4 shrink-0" aria-hidden="true" />
+                  )}
+                </button>
+              </div>
             </div>
 
-            <button
-              type="submit"
-              id="submit-quote-btn"
-              class="w-full bg-whatsapp hover:bg-whatsapp-hover active:scale-[0.99] text-white font-bold py-3.5 px-4 rounded-xl shadow-sm transition-all flex items-center justify-center gap-2 text-base min-h-[50px]"
-            >
-              <MessageCircle class="w-5 h-5" aria-hidden="true" />
-              <span>{t('hero.quote.submit')}</span>
-            </button>
+            <!-- STEP 3: CONTACT, MICRO-TRUST & SUBMIT -->
+            <div id="step-panel-3" class="step-panel space-y-3.5" hidden>
+              <!-- Mobile Phone Input -->
+              <div>
+                <label for="quote-phone" class="block text-xs font-bold text-slate-700 mb-1.5">
+                  {t('hero.quote.phone')} <span class="text-red-500">*</span>
+                </label>
+                <div class="relative">
+                  <input
+                    id="quote-phone"
+                    name="phone"
+                    type="tel"
+                    inputmode="numeric"
+                    autocomplete="tel"
+                    enterkeyhint="done"
+                    pattern="01[0125][0-9]{8}"
+                    required
+                    placeholder={t('hero.quote.phonePlaceholder')}
+                    class="w-full bg-surface-warm border border-stone-300 rounded-xl px-3 py-2.5 min-h-[46px] text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:border-accent text-start tracking-wide"
+                    aria-describedby="phone-error"
+                  />
+                  <Phone class="w-4 h-4 text-slate-400 pointer-events-none absolute top-1/2 -translate-y-1/2 end-3" aria-hidden="true" />
+                </div>
+                
+                <!-- Phone Validation Error Notice -->
+                <div
+                  id="phone-error"
+                  class="hidden text-xs text-red-700 bg-red-50 border border-red-200 rounded-xl p-2.5 font-medium mt-1.5 flex items-center gap-1.5"
+                  role="alert"
+                  aria-live="polite"
+                >
+                  <AlertCircle class="w-4 h-4 text-red-600 shrink-0" aria-hidden="true" />
+                  <span>{t('hero.quote.phoneError')}</span>
+                </div>
+              </div>
 
-            <p class="flex items-center justify-center gap-1.5 text-xs text-slate-600 pt-0.5 text-center">
-              <CheckCircle2 class="w-4 h-4 text-whatsapp shrink-0" aria-hidden="true" />
-              <span>{t('hero.quote.response')}</span>
-            </p>
+              <!-- Micro-Trust Signals Bar -->
+              <div class="flex items-center justify-between gap-1 sm:gap-2 py-2.5 px-3 bg-stone-50 border border-stone-200/90 rounded-xl text-[11px] sm:text-xs text-slate-700 font-semibold">
+                <span class="flex items-center gap-1 truncate">
+                  <ShieldCheck class="w-3.5 h-3.5 text-emerald-600 shrink-0" aria-hidden="true" />
+                  <span class="truncate">{t('hero.quote.trust1')}</span>
+                </span>
+                <span class="text-stone-300" aria-hidden="true">•</span>
+                <span class="flex items-center gap-1 truncate">
+                  <Lock class="w-3.5 h-3.5 text-accent-700 shrink-0" aria-hidden="true" />
+                  <span class="truncate">{t('hero.quote.trust2')}</span>
+                </span>
+                <span class="text-stone-300" aria-hidden="true">•</span>
+                <span class="flex items-center gap-1 truncate">
+                  <Star class="w-3.5 h-3.5 fill-amber-400 text-amber-500 shrink-0" aria-hidden="true" />
+                  <span class="truncate">{t('hero.quote.trust3')}</span>
+                </span>
+              </div>
+
+              <!-- Step 3 Action Buttons -->
+              <div class="grid grid-cols-12 gap-2.5 pt-1">
+                <button
+                  type="button"
+                  id="step-3-back"
+                  class="col-span-4 bg-stone-100 hover:bg-stone-200 active:scale-[0.99] text-slate-800 font-bold py-3.5 px-2 rounded-xl transition-all flex items-center justify-center gap-1 text-sm min-h-[50px]"
+                >
+                  {isAr ? (
+                    <ArrowRight class="w-4 h-4 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <ArrowLeft class="w-4 h-4 shrink-0" aria-hidden="true" />
+                  )}
+                  <span>{t('hero.quote.back')}</span>
+                </button>
+
+                <button
+                  type="submit"
+                  id="submit-quote-btn"
+                  class="col-span-8 bg-whatsapp hover:bg-whatsapp-hover active:scale-[0.99] text-white font-bold py-3.5 px-3 rounded-xl shadow-sm transition-all flex items-center justify-center gap-2 text-sm sm:text-base min-h-[50px]"
+                >
+                  <MessageCircle class="w-5 h-5 shrink-0" aria-hidden="true" />
+                  <span class="truncate">{t('hero.quote.submit')}</span>
+                </button>
+              </div>
+
+              <p class="flex items-center justify-center gap-1.5 text-xs text-slate-600 pt-0.5 text-center">
+                <CheckCircle2 class="w-4 h-4 text-whatsapp shrink-0" aria-hidden="true" />
+                <span>{t('hero.quote.response')}</span>
+              </p>
+            </div>
+
           </form>
         </div>
       </div>
@@ -268,21 +574,478 @@ const roomSizes = [
   </div>
 </section>
 
-<script define:vars={{ defaultWhatsapp: settings.whatsappNumber, lang }}>
-  // Pure JavaScript (no TS casts) inside define:vars inline script
+<!-- EXIT-INTENT NATIVE POPUP DIALOG -->
+<dialog id="exit-dialog" aria-labelledby="exit-dialog-title" class="overflow-hidden">
+  <div class="relative p-5 sm:p-7 bg-white text-slate-900">
+    <!-- Close Dismiss Button -->
+    <button
+      type="button"
+      id="exit-dialog-close"
+      class="absolute top-4 end-4 p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-stone-100 transition-colors"
+      aria-label={t('hero.exit.dismiss')}
+    >
+      <X class="w-5 h-5" aria-hidden="true" />
+    </button>
+
+    <div class="w-12 h-12 rounded-2xl bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center mb-4">
+      <Sparkles class="w-6 h-6 text-accent-700" aria-hidden="true" />
+    </div>
+
+    <h3 id="exit-dialog-title" class="text-lg sm:text-xl font-extrabold text-primary-900 tracking-tight leading-snug">
+      {t('hero.exit.title')}
+    </h3>
+
+    <p class="text-xs sm:text-sm text-slate-600 mt-2 mb-5 leading-relaxed">
+      {t('hero.exit.desc')}
+    </p>
+
+    <form id="exit-form" novalidate class="space-y-3.5">
+      <div>
+        <label for="exit-phone" class="block text-xs font-bold text-slate-700 mb-1">
+          {t('hero.quote.phone')}
+        </label>
+        <div class="relative">
+          <input
+            id="exit-phone"
+            name="exitPhone"
+            type="tel"
+            inputmode="numeric"
+            autocomplete="tel"
+            required
+            pattern="01[0125][0-9]{8}"
+            placeholder={t('hero.quote.phonePlaceholder')}
+            class="w-full bg-surface-warm border border-stone-300 rounded-xl px-3 py-2.5 min-h-[46px] text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:border-accent text-start tracking-wide"
+            aria-describedby="exit-phone-error"
+          />
+          <Phone class="w-4 h-4 text-slate-400 pointer-events-none absolute top-1/2 -translate-y-1/2 end-3" aria-hidden="true" />
+        </div>
+        <div
+          id="exit-phone-error"
+          class="hidden text-xs text-red-700 bg-red-50 border border-red-200 rounded-xl p-2 font-medium mt-1.5 flex items-center gap-1.5"
+          role="alert"
+        >
+          <AlertCircle class="w-4 h-4 text-red-600 shrink-0" aria-hidden="true" />
+          <span>{t('hero.quote.phoneError')}</span>
+        </div>
+      </div>
+
+      <button
+        type="submit"
+        id="exit-submit-btn"
+        class="w-full bg-whatsapp hover:bg-whatsapp-hover active:scale-[0.99] text-white font-bold py-3.5 px-4 rounded-xl shadow-md transition-all flex items-center justify-center gap-2 text-sm sm:text-base min-h-[48px]"
+      >
+        <MessageCircle class="w-5 h-5 shrink-0" aria-hidden="true" />
+        <span>{t('hero.exit.cta')}</span>
+      </button>
+
+      <button
+        type="button"
+        id="exit-dismiss-btn"
+        class="w-full py-2 text-center text-xs text-slate-500 hover:text-slate-800 transition-colors"
+      >
+        {t('hero.exit.dismiss')}
+      </button>
+    </form>
+  </div>
+</dialog>
+
+<script define:vars={{
+  defaultWhatsapp: settings.whatsappNumber,
+  lang,
+  subAreaSelectText: t('hero.quote.subAreaSelect'),
+  stepFormatText: t('hero.quote.step'),
+  hintGround: t('hero.quote.floor.hintGround'),
+  hintMid: t('hero.quote.floor.hintMid'),
+  hintHigh: t('hero.quote.floor.hintHigh'),
+  winchYesVal: t('hero.quote.winchYes'),
+}}>
+  // Pure modern vanilla JavaScript (no TS casts) inside define:vars script
+  const isAr = lang === 'ar';
+
+  // Sub-areas dictionary for Cairo, Giza, and regional governorates
+  const districtsData = {
+    cairo: isAr
+      ? ['مدينة نصر', 'المعادي', 'التجمع الخامس والقاهرة الجديدة', 'مصر الجديدة', 'الزيتون', 'شبرا', 'حلوان والمعصرة', 'المقطم', 'وسط البلد', 'الشروق ومدينتي وبدر']
+      : ['Nasr City', 'Maadi', 'New Cairo & 5th Settlement', 'Heliopolis', 'Zeitoun', 'Shubra', 'Helwan & Maasara', 'Mokattam', 'Downtown', 'El Shorouk, Madinaty & Badr'],
+    giza: isAr
+      ? ['الدقي والعجوزة', 'المهندسين', 'الشيخ زايد', '6 أكتوبر', 'الهرم وفيصل', 'حدائق الأهرام', 'العمرانية وجنوب الجيزة']
+      : ['Dokki & Agouza', 'Mohandessin', 'Sheikh Zayed', '6th of October', 'Haram & Faisal', 'Hadayek Al Ahram', 'Omraneya & South Giza'],
+    alex: isAr
+      ? ['سموحة وسيدي جابر', 'لوران وجليم', 'العجمي والبيطاش', 'ميامي والمندرة', 'الساحل الشمالي ومارينا']
+      : ['Smouha & Sidi Gaber', 'Loran & Glim', 'Agami & Bitash', 'Miami & Mandara', 'North Coast & Marina'],
+    delta: isAr
+      ? ['طنطا والغربية', 'المنصورة والدقهلية', 'الزقازيق والشرقية', 'بنها والقليوبية', 'دمنهور والبحيرة', 'شبين الكوم والمنوفية']
+      : ['Tanta & Gharbia', 'Mansoura & Dakahlia', 'Zagazig & Sharqia', 'Banha & Qalyubia', 'Damanhur & Beheira', 'Shebin El Koum & Menofia'],
+    canal: isAr
+      ? ['الإسماعيلية', 'بورسعيد وبورفؤاد', 'السويس والعين السخنة']
+      : ['Ismailia', 'Port Said & Port Fouad', 'Suez & Ain Sokhna'],
+    upper: isAr
+      ? ['بني سويف والفيوم', 'المنيا وأسيوط', 'سوهاج وقنا', 'الأقصر وأسوان', 'الغردقة والبحر الأحمر']
+      : ['Beni Suef & Fayoum', 'Minya & Asyut', 'Sohag & Qena', 'Luxor & Aswan', 'Hurghada & Red Sea']
+  };
+
+  function getGovKey(govVal) {
+    const val = (govVal || '').toLowerCase();
+    if (val.includes('قاهر') || val.includes('cairo')) return 'cairo';
+    if (val.includes('جيز') || val.includes('giza')) return 'giza';
+    if (val.includes('إسكندر') || val.includes('اسكندر') || val.includes('alex')) return 'alex';
+    if (val.includes('دلتا') || val.includes('delta')) return 'delta';
+    if (val.includes('قناة') || val.includes('canal')) return 'canal';
+    if (val.includes('صعيد') || val.includes('upper') || val.includes('أحمر') || val.includes('red')) return 'upper';
+    return 'cairo';
+  }
+
+  function populateSubAreas(govSelectEl, subSelectEl, selectedSubVal = '') {
+    if (!govSelectEl || !subSelectEl) return;
+    const govKey = getGovKey(govSelectEl.value);
+    const districts = districtsData[govKey] || districtsData.cairo;
+
+    // Reset options
+    subSelectEl.innerHTML = '';
+    
+    // Default placeholder
+    const defaultOpt = document.createElement('option');
+    defaultOpt.value = '';
+    defaultOpt.textContent = subAreaSelectText;
+    subSelectEl.appendChild(defaultOpt);
+
+    districts.forEach((d) => {
+      const opt = document.createElement('option');
+      opt.value = d;
+      opt.textContent = d;
+      if (selectedSubVal && selectedSubVal === d) {
+        opt.selected = true;
+      }
+      subSelectEl.appendChild(opt);
+    });
+
+    if (!selectedSubVal && districts.length > 0) {
+      // Don't auto-force to leave placeholder, or keep empty
+    }
+  }
+
+  // Multi-step Wizard elements
   const quoteForm = document.getElementById('quote-form');
+  const panel1 = document.getElementById('step-panel-1');
+  const panel2 = document.getElementById('step-panel-2');
+  const panel3 = document.getElementById('step-panel-3');
+
+  const stepNav1 = document.getElementById('step-nav-1');
+  const stepNav2 = document.getElementById('step-nav-2');
+  const stepNav3 = document.getElementById('step-nav-3');
+  const stepFill = document.getElementById('step-progress-fill');
+  const stepCounterText = document.getElementById('step-sr-counter');
+
+  const fromLocationEl = document.getElementById('from-location');
+  const toLocationEl = document.getElementById('to-location');
+  const fromSubEl = document.getElementById('from-subarea');
+  const toSubEl = document.getElementById('to-subarea');
+  const routeErrorEl = document.getElementById('route-error');
+
+  const step1NextBtn = document.getElementById('step-1-next');
+  const step2BackBtn = document.getElementById('step-2-back');
+  const step2NextBtn = document.getElementById('step-2-next');
+  const step3BackBtn = document.getElementById('step-3-back');
+
+  const sizeEl = document.getElementById('move-size');
+  const floorEl = document.getElementById('move-floor');
+  const dateEl = document.getElementById('move-date');
+  const winchHintEl = document.getElementById('winch-hint');
+  const winchHintText = document.getElementById('winch-hint-text');
+  const winchYesRadio = document.getElementById('winch-yes');
+
+  const phoneEl = document.getElementById('quote-phone');
+  const phoneErrorEl = document.getElementById('phone-error');
+
+  let currentStep = 1;
+  let formHasInteracted = false;
+
+  // Floor Winch hint and auto-hoist update
+  function updateWinchHint() {
+    if (!floorEl || !winchHintEl || !winchHintText) return;
+    const floorVal = floorEl.value;
+
+    if (floorVal === 'high') {
+      winchHintText.textContent = hintHigh;
+      winchHintEl.className = 'p-2.5 sm:p-3 rounded-xl border text-xs font-semibold flex items-center gap-2 transition-all bg-accent-50 border-accent-300 text-accent-900';
+      if (winchYesRadio) winchYesRadio.checked = true;
+    } else if (floorVal === 'mid') {
+      winchHintText.textContent = hintMid;
+      winchHintEl.className = 'p-2.5 sm:p-3 rounded-xl border text-xs font-semibold flex items-center gap-2 transition-all bg-amber-50 border-amber-200 text-amber-900';
+    } else {
+      winchHintText.textContent = hintGround;
+      winchHintEl.className = 'p-2.5 sm:p-3 rounded-xl border text-xs font-semibold flex items-center gap-2 transition-all bg-emerald-50 border-emerald-200 text-emerald-900';
+    }
+  }
+
+  floorEl?.addEventListener('change', () => {
+    updateWinchHint();
+    saveDraft();
+  });
+
+  // Populate dynamic sub-areas on governorate change
+  fromLocationEl?.addEventListener('change', () => {
+    populateSubAreas(fromLocationEl, fromSubEl);
+    validateRoute();
+    saveDraft();
+  });
+
+  toLocationEl?.addEventListener('change', () => {
+    populateSubAreas(toLocationEl, toSubEl);
+    validateRoute();
+    saveDraft();
+  });
+
+  fromSubEl?.addEventListener('change', () => {
+    validateRoute();
+    saveDraft();
+  });
+
+  toSubEl?.addEventListener('change', () => {
+    validateRoute();
+    saveDraft();
+  });
+
+  sizeEl?.addEventListener('change', saveDraft);
+  dateEl?.addEventListener('change', saveDraft);
+  document.querySelectorAll('input[name="winch-opt"]').forEach((radio) => {
+    radio.addEventListener('change', saveDraft);
+  });
+
+  phoneEl?.addEventListener('input', () => {
+    formHasInteracted = true;
+    validatePhone(false);
+    saveDraft();
+  });
+
+  phoneEl?.addEventListener('blur', () => {
+    validatePhone(true);
+  });
+
+  // Phone validation with Egyptian standard: 01[0125][0-9]{8}
+  function validatePhone(showError = true) {
+    if (!phoneEl) return false;
+    const rawVal = phoneEl.value.trim();
+    // Normalize arabic/eastern digits to english digits if any
+    const normalizedVal = rawVal.replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+    phoneEl.value = normalizedVal;
+
+    const isValid = /^01[0125][0-9]{8}$/.test(normalizedVal);
+
+    if (isValid) {
+      phoneEl.classList.remove('user-invalid');
+      phoneEl.removeAttribute('aria-invalid');
+      if (phoneErrorEl) phoneErrorEl.classList.add('hidden');
+      return true;
+    } else {
+      if (showError && normalizedVal.length > 0) {
+        phoneEl.classList.add('user-invalid');
+        phoneEl.setAttribute('aria-invalid', 'true');
+        if (phoneErrorEl) phoneErrorEl.classList.remove('hidden');
+      }
+      return false;
+    }
+  }
+
+  // Route validation: pickup and destination cannot be identical
+  function validateRoute() {
+    if (!fromLocationEl || !toLocationEl) return true;
+    const fromGov = fromLocationEl.value.trim();
+    const toGov = toLocationEl.value.trim();
+    const fromSub = (fromSubEl ? fromSubEl.value : '').trim();
+    const toSub = (toSubEl ? toSubEl.value : '').trim();
+
+    // If both are same governorate AND same sub-area (or both sub-areas not specified)
+    const isIdentical = (fromGov === toGov) && (fromSub === toSub || (!fromSub && !toSub));
+
+    if (isIdentical) {
+      if (routeErrorEl) routeErrorEl.classList.remove('hidden');
+      return false;
+    } else {
+      if (routeErrorEl) routeErrorEl.classList.add('hidden');
+      return true;
+    }
+  }
+
+  // Step Switcher & Accessible Focus Management
+  function setStep(step) {
+    currentStep = step;
+
+    // Update panels visibility
+    if (panel1) panel1.hidden = step !== 1;
+    if (panel2) panel2.hidden = step !== 2;
+    if (panel3) panel3.hidden = step !== 3;
+
+    // Update Progress bar & navigation indicators
+    const fillPercent = step === 1 ? '0%' : step === 2 ? '50%' : '100%';
+    if (stepFill) stepFill.style.width = fillPercent;
+
+    if (stepCounterText) {
+      stepCounterText.textContent = stepFormatText.replace('{current}', String(step)).replace('{total}', '3');
+    }
+
+    [
+      { el: stepNav1, num: 1 },
+      { el: stepNav2, num: 2 },
+      { el: stepNav3, num: 3 },
+    ].forEach(({ el, num }) => {
+      if (!el) return;
+      const badge = el.querySelector('.step-badge');
+      const label = el.querySelector('.step-label');
+
+      if (num === step) {
+        el.setAttribute('aria-current', 'step');
+        if (badge) {
+          badge.className = 'step-badge w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center text-xs sm:text-sm font-bold transition-all bg-accent text-white shadow-sm ring-4 ring-white';
+        }
+        if (label) {
+          label.className = 'step-label text-[11px] sm:text-xs font-bold mt-1.5 text-primary-900 transition-colors';
+        }
+      } else if (num < step) {
+        el.removeAttribute('aria-current');
+        if (badge) {
+          badge.className = 'step-badge w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center text-xs sm:text-sm font-bold transition-all bg-emerald-600 text-white shadow-sm ring-4 ring-white';
+        }
+        if (label) {
+          label.className = 'step-label text-[11px] sm:text-xs font-semibold mt-1.5 text-emerald-800 transition-colors';
+        }
+      } else {
+        el.removeAttribute('aria-current');
+        if (badge) {
+          badge.className = 'step-badge w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center text-xs sm:text-sm font-bold transition-all bg-stone-200 text-slate-600 shadow-sm ring-4 ring-white';
+        }
+        if (label) {
+          label.className = 'step-label text-[11px] sm:text-xs font-medium mt-1.5 text-slate-500 transition-colors';
+        }
+      }
+    });
+
+    // Accessible Focus Shift
+    if (step === 1) {
+      fromLocationEl?.focus();
+    } else if (step === 2) {
+      sizeEl?.focus();
+    } else if (step === 3) {
+      phoneEl?.focus();
+    }
+
+    saveDraft();
+  }
+
+  // Step 1 Next Button
+  step1NextBtn?.addEventListener('click', () => {
+    formHasInteracted = true;
+    if (!validateRoute()) {
+      routeErrorEl?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      return;
+    }
+    setStep(2);
+  });
+
+  // Step 2 Back & Next Buttons
+  step2BackBtn?.addEventListener('click', () => {
+    setStep(1);
+  });
+
+  step2NextBtn?.addEventListener('click', () => {
+    setStep(3);
+  });
+
+  // Step 3 Back Button
+  step3BackBtn?.addEventListener('click', () => {
+    setStep(2);
+  });
+
+  // Session Storage Auto-Save Draft
+  function saveDraft() {
+    try {
+      const selectedWinch = document.querySelector('input[name="winch-opt"]:checked');
+      const draft = {
+        step: currentStep,
+        fromLocation: fromLocationEl ? fromLocationEl.value : '',
+        toLocation: toLocationEl ? toLocationEl.value : '',
+        fromSub: fromSubEl ? fromSubEl.value : '',
+        toSub: toSubEl ? toSubEl.value : '',
+        moveSize: sizeEl ? sizeEl.value : '',
+        floor: floorEl ? floorEl.value : '',
+        winch: selectedWinch ? selectedWinch.value : '',
+        moveDate: dateEl ? dateEl.value : '',
+        phone: phoneEl ? phoneEl.value : '',
+      };
+      sessionStorage.setItem('alwalaa_quote_draft', JSON.stringify(draft));
+    } catch {}
+  }
+
+  function restoreDraft() {
+    try {
+      // First populate default sub-areas
+      populateSubAreas(fromLocationEl, fromSubEl);
+      populateSubAreas(toLocationEl, toSubEl);
+
+      const saved = sessionStorage.getItem('alwalaa_quote_draft');
+      if (!saved) return;
+      const draft = JSON.parse(saved);
+      if (!draft || typeof draft !== 'object') return;
+
+      if (draft.fromLocation && fromLocationEl) {
+        fromLocationEl.value = draft.fromLocation;
+        populateSubAreas(fromLocationEl, fromSubEl, draft.fromSub || '');
+      }
+      if (draft.toLocation && toLocationEl) {
+        toLocationEl.value = draft.toLocation;
+        populateSubAreas(toLocationEl, toSubEl, draft.toSub || '');
+      }
+      if (draft.moveSize && sizeEl) sizeEl.value = draft.moveSize;
+      if (draft.floor && floorEl) {
+        floorEl.value = draft.floor;
+        updateWinchHint();
+      }
+      if (draft.winch) {
+        const matchingRadio = document.querySelector(`input[name="winch-opt"][value="${draft.winch}"]`);
+        if (matchingRadio) matchingRadio.checked = true;
+      }
+      if (draft.moveDate && dateEl) dateEl.value = draft.moveDate;
+      if (draft.phone && phoneEl) phoneEl.value = draft.phone;
+
+      if (draft.step && draft.step >= 1 && draft.step <= 3) {
+        setStep(draft.step);
+      }
+    } catch {}
+  }
+
+  // Restore on page load
+  restoreDraft();
+  updateWinchHint();
+
+  // Quote Form Submission
   quoteForm?.addEventListener('submit', (e) => {
     e.preventDefault();
-    const fromEl = document.getElementById('from-location');
-    const toEl = document.getElementById('to-location');
-    const sizeEl = document.getElementById('move-size');
-    const phoneEl = document.getElementById('quote-phone');
-    const winchEl = document.querySelector('input[name="winch-opt"]:checked');
+    formHasInteracted = true;
 
-    const fromVal = fromEl ? fromEl.value : '';
-    const toVal = toEl ? toEl.value : '';
+    // Ensure we are at step 3 and phone is valid
+    if (currentStep !== 3) {
+      setStep(3);
+      return;
+    }
+
+    if (!validatePhone(true)) {
+      phoneEl?.focus();
+      return;
+    }
+
+    const fromGov = fromLocationEl ? fromLocationEl.value : '';
+    const toGov = toLocationEl ? toLocationEl.value : '';
+    const fromSub = fromSubEl ? fromSubEl.value : '';
+    const toSub = toSubEl ? toSubEl.value : '';
+
+    const fromFull = fromSub ? `${fromGov} (${fromSub})` : fromGov;
+    const toFull = toSub ? `${toGov} (${toSub})` : toGov;
+
     const sizeVal = sizeEl ? sizeEl.value : '';
+    const floorOpt = floorEl ? floorEl.options[floorEl.selectedIndex]?.text : '';
+    const dateOpt = dateEl ? dateEl.options[dateEl.selectedIndex]?.text : '';
     const phoneVal = phoneEl ? phoneEl.value.trim() : '';
+    const winchEl = document.querySelector('input[name="winch-opt"]:checked');
     const winchVal = winchEl ? winchEl.value : '';
 
     let utm = { utmSource: '', utmMedium: '', utmCampaign: '' };
@@ -292,11 +1055,13 @@ const roomSizes = [
     } catch {}
 
     const payload = JSON.stringify({
-      fromLocation: fromVal,
-      toLocation: toVal,
+      fromLocation: fromFull,
+      toLocation: toFull,
       moveSize: sizeVal,
       winchNeeded: winchVal,
       phone: phoneVal,
+      moveDate: dateOpt,
+      floor: floorOpt,
       lang,
       pagePath: window.location.pathname,
       utmSource: utm.utmSource || '',
@@ -317,17 +1082,136 @@ const roomSizes = [
       }
     } catch {}
 
-    const phoneLine = phoneVal
-      ? lang === 'en'
-        ? `\n- Phone: ${phoneVal}`
-        : `\n- رقم الموبايل: ${phoneVal}`
-      : '';
+    // Clear saved draft on successful submission
+    try {
+      sessionStorage.removeItem('alwalaa_quote_draft');
+    } catch {}
 
-    const text = lang === 'en'
-      ? `Hello Al Walaa Moving,\nQuote & 20% discount request:\n- From: ${fromVal}\n- To: ${toVal}\n- Size: ${sizeVal}\n- Hydraulic Hoist: ${winchVal}${phoneLine}\nPlease share the cost estimate and available slots.`
-      : `مرحباً شركة الولاء لنقل الأثاث\nطلب عرض سعر وخصم (20%) لنقل عفش:\n- من: ${fromVal}\n- إلى: ${toVal}\n- الحجم: ${sizeVal}\n- الونش: ${winchVal}${phoneLine}\nبرجاء إرسال تفاصيل التكلفة والمواعيد المتاحة.`;
+    const text = isAr
+      ? `مرحباً شركة الولاء لنقل الأثاث\nطلب عرض سعر وخصم (20%) لنقل عفش:\n- من: ${fromFull}\n- إلى: ${toFull}\n- حجم النقل: ${sizeVal}\n- الدور: ${floorOpt}\n- الونش: ${winchVal}\n- موعد النقل: ${dateOpt}\n- رقم الموبايل: ${phoneVal}\nبرجاء إرسال تفاصيل التكلفة والمواعيد المتاحة.`
+      : `Hello Al Walaa Moving,\nQuote & 20% discount request:\n- From: ${fromFull}\n- To: ${toFull}\n- Size: ${sizeVal}\n- Floor: ${floorOpt}\n- Winch: ${winchVal}\n- Expected Date: ${dateOpt}\n- Phone: ${phoneVal}\nPlease send the estimate and available slots.`;
 
     const targetUrl = `https://wa.me/${defaultWhatsapp}?text=${encodeURIComponent(text)}`;
+    window.open(targetUrl, '_blank', 'noopener,noreferrer');
+  });
+
+  // Track any form interaction for exit-intent
+  quoteForm?.addEventListener('input', () => { formHasInteracted = true; });
+  quoteForm?.addEventListener('change', () => { formHasInteracted = true; });
+
+  // EXIT-INTENT MODAL LOGIC
+  const exitDialog = document.getElementById('exit-dialog');
+  const exitCloseBtn = document.getElementById('exit-dialog-close');
+  const exitDismissBtn = document.getElementById('exit-dismiss-btn');
+  const exitForm = document.getElementById('exit-form');
+  const exitPhoneEl = document.getElementById('exit-phone');
+  const exitPhoneErrorEl = document.getElementById('exit-phone-error');
+
+  function openExitDialog() {
+    if (!exitDialog || typeof exitDialog.showModal !== 'function') return;
+    if (sessionStorage.getItem('alwalaa_exit_shown') === 'true') return;
+
+    sessionStorage.setItem('alwalaa_exit_shown', 'true');
+    exitDialog.showModal();
+    exitPhoneEl?.focus();
+  }
+
+  function closeExitDialog() {
+    if (exitDialog && typeof exitDialog.close === 'function') {
+      exitDialog.close();
+    }
+  }
+
+  exitCloseBtn?.addEventListener('click', closeExitDialog);
+  exitDismissBtn?.addEventListener('click', closeExitDialog);
+
+  // Close on backdrop click
+  exitDialog?.addEventListener('click', (e) => {
+    const rect = exitDialog.getBoundingClientRect();
+    const isInDialog = (
+      rect.top <= e.clientY &&
+      e.clientY <= rect.top + rect.height &&
+      rect.left <= e.clientX &&
+      e.clientX <= rect.left + rect.width
+    );
+    if (!isInDialog) {
+      closeExitDialog();
+    }
+  });
+
+  // Desktop mouseleave listener
+  document.addEventListener('mouseleave', (e) => {
+    if (e.clientY <= 0 && formHasInteracted) {
+      openExitDialog();
+    }
+  });
+
+  // Exit Form Submit
+  exitForm?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (!exitPhoneEl) return;
+    const rawPhone = exitPhoneEl.value.trim();
+    const normPhone = rawPhone.replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+    exitPhoneEl.value = normPhone;
+
+    const isValid = /^01[0125][0-9]{8}$/.test(normPhone);
+    if (!isValid) {
+      exitPhoneEl.classList.add('user-invalid');
+      if (exitPhoneErrorEl) exitPhoneErrorEl.classList.remove('hidden');
+      exitPhoneEl.focus();
+      return;
+    }
+
+    exitPhoneEl.classList.remove('user-invalid');
+    if (exitPhoneErrorEl) exitPhoneErrorEl.classList.add('hidden');
+
+    const fromGov = fromLocationEl ? fromLocationEl.value : '';
+    const toGov = toLocationEl ? toLocationEl.value : '';
+    const fromSub = fromSubEl ? fromSubEl.value : '';
+    const toSub = toSubEl ? toSubEl.value : '';
+    const fromFull = fromGov ? (fromSub ? `${fromGov} (${fromSub})` : fromGov) : (isAr ? 'القاهرة' : 'Cairo');
+    const toFull = toGov ? (toSub ? `${toGov} (${toSub})` : toGov) : (isAr ? 'الجيزة' : 'Giza');
+    const sizeVal = sizeEl ? sizeEl.value : (isAr ? 'شقة متوسطة (2 إلى 3 غرف)' : 'Medium apartment (2-3 rooms)');
+
+    let utm = { utmSource: '', utmMedium: '', utmCampaign: '' };
+    try {
+      const rawUtm = sessionStorage.getItem('alwalaa_utm');
+      if (rawUtm) utm = JSON.parse(rawUtm);
+    } catch {}
+
+    const payload = JSON.stringify({
+      fromLocation: fromFull,
+      toLocation: toFull,
+      moveSize: sizeVal,
+      winchNeeded: '',
+      phone: normPhone,
+      lang,
+      pagePath: window.location.pathname,
+      utmSource: utm.utmSource || 'exit_intent',
+      utmMedium: utm.utmMedium || '',
+      utmCampaign: utm.utmCampaign || '',
+    });
+
+    try {
+      if (navigator.sendBeacon) {
+        navigator.sendBeacon('/api/quotes', new Blob([payload], { type: 'application/json' }));
+      } else {
+        fetch('/api/quotes', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: payload,
+          keepalive: true,
+        }).catch(() => {});
+      }
+    } catch {}
+
+    closeExitDialog();
+
+    const exitMsg = isAr
+      ? `مرحباً شركة الولاء لنقل الأثاث\nأريد الاستفادة من خصم الـ 20% على نقل العفش.\nرقم الموبايل: ${normPhone}\nبرجاء التواصل لتحديد التسعيرة والموعد.`
+      : `Hello Al Walaa Moving,\nI would like to claim the 20% moving discount.\nMy phone number is: ${normPhone}\nPlease contact me with quotation details.`;
+
+    const targetUrl = `https://wa.me/${defaultWhatsapp}?text=${encodeURIComponent(exitMsg)}`;
     window.open(targetUrl, '_blank', 'noopener,noreferrer');
   });
 </script>

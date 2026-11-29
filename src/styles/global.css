@@ -189,3 +189,79 @@ input[type='radio'],
 input[type='checkbox'] {
   accent-color: #8F5E06;
 }
+
+/* Multi-step Quote Form & Validation Styles */
+@keyframes stepFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.step-panel:not([hidden]) {
+  animation: stepFadeIn 220ms ease-out forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .step-panel:not([hidden]) {
+    animation: none;
+  }
+}
+
+:is(input, select):is(:user-invalid, .user-invalid) {
+  border-color: #DC2626 !important;
+  background-color: #FEF2F2 !important;
+}
+
+:is(input, select):is(:user-invalid, .user-invalid):focus-visible {
+  outline-color: #DC2626 !important;
+}
+
+/* Exit Intent Dialog */
+dialog#exit-dialog {
+  border: none;
+  border-radius: 1.25rem;
+  padding: 0;
+  max-width: 30rem;
+  width: calc(100% - 2rem);
+  box-shadow: 0 25px 50px -12px rgba(8, 27, 51, 0.4);
+  background: #ffffff;
+  color: #1e293b;
+  overscroll-behavior: contain;
+}
+
+dialog#exit-dialog::backdrop {
+  background: rgba(8, 27, 51, 0.75);
+  backdrop-filter: blur(4px);
+  overscroll-behavior: contain;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog#exit-dialog {
+    opacity: 0;
+    transform: scale(0.96) translateY(8px);
+    transition:
+      opacity 200ms ease-out,
+      transform 200ms ease-out,
+      display 200ms ease-out,
+      overlay 200ms ease-out;
+    transition-behavior: allow-discrete;
+  }
+
+  dialog#exit-dialog[open] {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@starting-style {
+  dialog#exit-dialog[open] {
+    opacity: 0;
+    transform: scale(0.96) translateY(8px);
+  }
+}
+
