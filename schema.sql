@@ -59,6 +59,44 @@ CREATE TABLE IF NOT EXISTS page_visits (
 CREATE INDEX IF NOT EXISTS idx_visits_date ON page_visits(visited_at);
 CREATE INDEX IF NOT EXISTS idx_visits_city ON page_visits(city);
 
+CREATE TABLE IF NOT EXISTS quote_requests (
+  id TEXT PRIMARY KEY,
+  from_location TEXT NOT NULL,
+  to_location TEXT NOT NULL,
+  move_size TEXT NOT NULL,
+  winch_needed TEXT NOT NULL DEFAULT '',
+  phone TEXT NOT NULL DEFAULT '',
+  move_date TEXT NOT NULL DEFAULT '',
+  lang TEXT NOT NULL DEFAULT 'ar',
+  page_path TEXT NOT NULL DEFAULT '/',
+  utm_source TEXT NOT NULL DEFAULT '',
+  utm_medium TEXT NOT NULL DEFAULT '',
+  utm_campaign TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new', 'contacted', 'booked', 'cancelled')),
+  notes TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_quotes_status ON quote_requests(status);
+CREATE INDEX IF NOT EXISTS idx_quotes_created ON quote_requests(created_at);
+
+CREATE TABLE IF NOT EXISTS conversion_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  event_type TEXT NOT NULL CHECK (event_type IN ('whatsapp_click', 'tel_click', 'quote_submit')),
+  page_path TEXT NOT NULL DEFAULT '/',
+  utm_source TEXT NOT NULL DEFAULT '',
+  utm_medium TEXT NOT NULL DEFAULT '',
+  utm_campaign TEXT NOT NULL DEFAULT '',
+  city TEXT NOT NULL DEFAULT '',
+  country TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_conv_date ON conversion_events(created_at);
+CREATE INDEX IF NOT EXISTS idx_conv_type ON conversion_events(event_type);
+CREATE INDEX IF NOT EXISTS idx_conv_utm ON conversion_events(utm_source, utm_campaign);
+
 CREATE TABLE IF NOT EXISTS blog_posts (
   id TEXT PRIMARY KEY,
   slug TEXT NOT NULL UNIQUE,

@@ -175,12 +175,57 @@ async function ensureSchemaAndSeed(db: D1Database): Promise<void> {
     db.prepare('CREATE INDEX IF NOT EXISTS idx_blog_slug_lang ON blog_posts(slug, lang)'),
     db.prepare('CREATE INDEX IF NOT EXISTS idx_blog_published ON blog_posts(published)'),
     db.prepare('CREATE INDEX IF NOT EXISTS idx_blog_category ON blog_posts(category)'),
+    db.prepare(`
+      CREATE TABLE IF NOT EXISTS quote_requests (
+        id TEXT PRIMARY KEY,
+        from_location TEXT NOT NULL,
+        to_location TEXT NOT NULL,
+        move_size TEXT NOT NULL,
+        winch_needed TEXT NOT NULL DEFAULT '',
+        phone TEXT NOT NULL DEFAULT '',
+        move_date TEXT NOT NULL DEFAULT '',
+        lang TEXT NOT NULL DEFAULT 'ar',
+        page_path TEXT NOT NULL DEFAULT '/',
+        utm_source TEXT NOT NULL DEFAULT '',
+        utm_medium TEXT NOT NULL DEFAULT '',
+        utm_campaign TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new', 'contacted', 'booked', 'cancelled')),
+        notes TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )
+    `),
+    db.prepare('CREATE INDEX IF NOT EXISTS idx_quotes_status ON quote_requests(status)'),
+    db.prepare('CREATE INDEX IF NOT EXISTS idx_quotes_created ON quote_requests(created_at)'),
+    db.prepare(`
+      CREATE TABLE IF NOT EXISTS conversion_events (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        event_type TEXT NOT NULL CHECK (event_type IN ('whatsapp_click', 'tel_click', 'quote_submit')),
+        page_path TEXT NOT NULL DEFAULT '/',
+        utm_source TEXT NOT NULL DEFAULT '',
+        utm_medium TEXT NOT NULL DEFAULT '',
+        utm_campaign TEXT NOT NULL DEFAULT '',
+        city TEXT NOT NULL DEFAULT '',
+        country TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )
+    `),
+    db.prepare('CREATE INDEX IF NOT EXISTS idx_conv_date ON conversion_events(created_at)'),
+    db.prepare('CREATE INDEX IF NOT EXISTS idx_conv_type ON conversion_events(event_type)'),
+    db.prepare('CREATE INDEX IF NOT EXISTS idx_conv_utm ON conversion_events(utm_source, utm_campaign)'),
   ]);
 
   try {
     await db.prepare("ALTER TABLE site_settings ADD COLUMN display_whatsapp TEXT NOT NULL DEFAULT ''").run();
   } catch {
     // Column already exists or fresh table
+  }
+  for (const col of ['utm_source', 'utm_medium', 'utm_campaign']) {
+    try {
+      await db.prepare(`ALTER TABLE page_visits ADD COLUMN ${col} TEXT NOT NULL DEFAULT ''`).run();
+    } catch {
+      // Column already exists
+    }
   }
 
   const settingsCount = await db
@@ -665,7 +710,15 @@ export interface TrafficStats {
 
 export async function recordPageVisit(
   db: D1Database,
-  visit: { path: string; city?: string; country?: string; userAgent?: string }
+  visit: {
+    path: string;
+    city?: string;
+    country?: string;
+    userAgent?: string;
+    utmSource?: string;
+    utmMedium?: string;
+    utmCampaign?: string;
+  }
 ): Promise<void> {
   try {
     await ensureSchemaAndSeed(db);
@@ -673,10 +726,15 @@ export async function recordPageVisit(
     const city = String(visit.city || '').trim().slice(0, 120);
     const country = String(visit.country || '').trim().slice(0, 16);
     const userAgent = String(visit.userAgent || '').trim().slice(0, 300);
+    const utmSource = String(visit.utmSource || '').trim().slice(0, 100);
+    const utmMedium = String(visit.utmMedium || '').trim().slice(0, 100);
+    const utmCampaign = String(visit.utmCampaign || '').trim().slice(0, 120);
 
     await db
-      .prepare('INSERT INTO page_visits (path, city, country, user_agent) VALUES (?, ?, ?, ?)')
-      .bind(path, city, country, userAgent)
+      .prepare(
+        'INSERT INTO page_visits (path, city, country, user_agent, utm_source, utm_medium, utm_campaign) VALUES (?, ?, ?, ?, ?, ?, ?)'
+      )
+      .bind(path, city, country, userAgent, utmSource, utmMedium, utmCampaign)
       .run();
   } catch (err) {
     console.error('D1 recordPageVisit error:', err);
@@ -1084,5 +1142,408 @@ function parseFaqJson(raw: unknown): BlogFaqItem[] {
     return Array.isArray(parsed) ? parsed : [];
   } catch {
     return [];
+  }
+}
+
+// ============================================================================
+// Quote Requests (CRM) & Conversion / UTM Attribution
+// ============================================================================
+
+export type QuoteStatus = 'new' | 'contacted' | 'booked' | 'cancelled';
+export type ConversionEventType = 'whatsapp_click' | 'tel_click' | 'quote_submit';
+
+export interface QuoteRequest {
+  id: string;
+  fromLocation: string;
+  toLocation: string;
+  moveSize: string;
+  winchNeeded: string;
+  phone: string;
+  moveDate: string;
+  lang: string;
+  pagePath: string;
+  utmSource: string;
+  utmMedium: string;
+  utmCampaign: string;
+  status: QuoteStatus;
+  notes: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface UtmAttributionRow {
+  utmSource: string;
+  utmCampaign: string;
+  visits: number;
+  whatsappClicks: number;
+  telClicks: number;
+  quoteSubmits: number;
+  totalConversions: number;
+}
+
+export interface ConversionStats {
+  whatsappClicks: number;
+  telClicks: number;
+  quoteSubmits: number;
+  totalConversions: number;
+  utmBreakdown: UtmAttributionRow[];
+}
+
+interface QuoteRow {
+  id: string;
+  from_location: string;
+  to_location: string;
+  move_size: string;
+  winch_needed: string;
+  phone: string;
+  move_date: string;
+  lang: string;
+  page_path: string;
+  utm_source: string;
+  utm_medium: string;
+  utm_campaign: string;
+  status: QuoteStatus;
+  notes: string;
+  created_at: string;
+  updated_at: string;
+}
+
+function mapQuoteRow(r: QuoteRow): QuoteRequest {
+  return {
+    id: r.id,
+    fromLocation: r.from_location,
+    toLocation: r.to_location,
+    moveSize: r.move_size,
+    winchNeeded: r.winch_needed || '',
+    phone: r.phone || '',
+    moveDate: r.move_date || '',
+    lang: r.lang || 'ar',
+    pagePath: r.page_path || '/',
+    utmSource: r.utm_source || '',
+    utmMedium: r.utm_medium || '',
+    utmCampaign: r.utm_campaign || '',
+    status: r.status || 'new',
+    notes: r.notes || '',
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+  };
+}
+
+export async function createQuoteRequest(
+  db: D1Database,
+  input: {
+    fromLocation: string;
+    toLocation: string;
+    moveSize: string;
+    winchNeeded?: string;
+    phone?: string;
+    moveDate?: string;
+    lang?: string;
+    pagePath?: string;
+    utmSource?: string;
+    utmMedium?: string;
+    utmCampaign?: string;
+  }
+): Promise<QuoteRequest> {
+  await ensureSchemaAndSeed(db);
+  const id = `qt-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+  const fromLocation = String(input.fromLocation || '').trim().slice(0, 120);
+  const toLocation = String(input.toLocation || '').trim().slice(0, 120);
+  const moveSize = String(input.moveSize || '').trim().slice(0, 120);
+  const winchNeeded = String(input.winchNeeded || '').trim().slice(0, 80);
+  const phone = String(input.phone || '').trim().slice(0, 40);
+  const moveDate = String(input.moveDate || '').trim().slice(0, 40);
+  const lang = input.lang === 'en' ? 'en' : 'ar';
+  const pagePath = String(input.pagePath || '/').trim().slice(0, 255);
+  const utmSource = String(input.utmSource || '').trim().slice(0, 100);
+  const utmMedium = String(input.utmMedium || '').trim().slice(0, 100);
+  const utmCampaign = String(input.utmCampaign || '').trim().slice(0, 120);
+
+  await db
+    .prepare(
+      `INSERT INTO quote_requests (
+        id, from_location, to_location, move_size, winch_needed, phone, move_date,
+        lang, page_path, utm_source, utm_medium, utm_campaign, status
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'new')`
+    )
+    .bind(
+      id,
+      fromLocation,
+      toLocation,
+      moveSize,
+      winchNeeded,
+      phone,
+      moveDate,
+      lang,
+      pagePath,
+      utmSource,
+      utmMedium,
+      utmCampaign
+    )
+    .run();
+
+  const row = await db.prepare('SELECT * FROM quote_requests WHERE id = ?').bind(id).first<QuoteRow>();
+  if (row) return mapQuoteRow(row);
+
+  const now = new Date().toISOString();
+  return {
+    id,
+    fromLocation,
+    toLocation,
+    moveSize,
+    winchNeeded,
+    phone,
+    moveDate,
+    lang,
+    pagePath,
+    utmSource,
+    utmMedium,
+    utmCampaign,
+    status: 'new',
+    notes: '',
+    createdAt: now,
+    updatedAt: now,
+  };
+}
+
+export async function getQuoteRequests(
+  db?: D1Database,
+  statusFilter?: string
+): Promise<QuoteRequest[]> {
+  if (!db) return [];
+  try {
+    await ensureSchemaAndSeed(db);
+    const validStatus =
+      statusFilter === 'new' || statusFilter === 'contacted' || statusFilter === 'booked' || statusFilter === 'cancelled'
+        ? statusFilter
+        : null;
+
+    const query = validStatus
+      ? db.prepare('SELECT * FROM quote_requests WHERE status = ? ORDER BY created_at DESC LIMIT 200').bind(validStatus)
+      : db.prepare('SELECT * FROM quote_requests ORDER BY created_at DESC LIMIT 200');
+
+    const { results } = await query.all<QuoteRow>();
+    return (results || []).map(mapQuoteRow);
+  } catch (err) {
+    console.error('D1 getQuoteRequests error:', err);
+    return [];
+  }
+}
+
+export async function updateQuoteRequest(
+  db: D1Database,
+  id: string,
+  updates: { status?: QuoteStatus; notes?: string }
+): Promise<QuoteRequest | null> {
+  await ensureSchemaAndSeed(db);
+  const existing = await db.prepare('SELECT * FROM quote_requests WHERE id = ?').bind(id).first<QuoteRow>();
+  if (!existing) return null;
+
+  const status = updates.status || existing.status;
+  const notes = typeof updates.notes === 'string' ? updates.notes.slice(0, 1000) : existing.notes;
+
+  await db
+    .prepare('UPDATE quote_requests SET status = ?, notes = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?')
+    .bind(status, notes, id)
+    .run();
+
+  const updated = await db.prepare('SELECT * FROM quote_requests WHERE id = ?').bind(id).first<QuoteRow>();
+  return updated ? mapQuoteRow(updated) : null;
+}
+
+export async function deleteQuoteRequest(db: D1Database, id: string): Promise<boolean> {
+  await ensureSchemaAndSeed(db);
+  const res = await db.prepare('DELETE FROM quote_requests WHERE id = ?').bind(id).run();
+  return (res.meta?.changes ?? 1) > 0;
+}
+
+export async function recordConversionEvent(
+  db: D1Database,
+  event: {
+    eventType: ConversionEventType;
+    pagePath?: string;
+    utmSource?: string;
+    utmMedium?: string;
+    utmCampaign?: string;
+    city?: string;
+    country?: string;
+  }
+): Promise<void> {
+  try {
+    await ensureSchemaAndSeed(db);
+    await db
+      .prepare(
+        `INSERT INTO conversion_events (
+          event_type, page_path, utm_source, utm_medium, utm_campaign, city, country
+        ) VALUES (?, ?, ?, ?, ?, ?, ?)`
+      )
+      .bind(
+        event.eventType,
+        String(event.pagePath || '/').slice(0, 255),
+        String(event.utmSource || '').trim().slice(0, 100),
+        String(event.utmMedium || '').trim().slice(0, 100),
+        String(event.utmCampaign || '').trim().slice(0, 120),
+        String(event.city || '').trim().slice(0, 120),
+        String(event.country || '').trim().slice(0, 16)
+      )
+      .run();
+  } catch (err) {
+    console.error('D1 recordConversionEvent error:', err);
+  }
+}
+
+export async function getConversionStats(
+  db?: D1Database,
+  rawRange: string = '7d',
+  rawCountry: string = 'EG'
+): Promise<ConversionStats> {
+  const empty: ConversionStats = {
+    whatsappClicks: 0,
+    telClicks: 0,
+    quoteSubmits: 0,
+    totalConversions: 0,
+    utmBreakdown: [],
+  };
+  if (!db) return empty;
+
+  const range: TrafficRange =
+    rawRange === 'today' || rawRange === '7d' || rawRange === '30d' || rawRange === 'all' ? rawRange : '7d';
+
+  const norm = (rawCountry || 'EG').trim().toUpperCase();
+  const isCountryFiltered = norm !== 'ALL' && /^[A-Z]{2}$/.test(norm);
+  const country = isCountryFiltered ? norm : 'all';
+
+  const convConds: string[] = [];
+  const visitConds: string[] = [];
+  switch (range) {
+    case 'today':
+      convConds.push("created_at >= datetime('now', 'start of day')");
+      visitConds.push("visited_at >= datetime('now', 'start of day')");
+      break;
+    case '7d':
+      convConds.push("created_at >= datetime('now', '-6 days', 'start of day')");
+      visitConds.push("visited_at >= datetime('now', '-6 days', 'start of day')");
+      break;
+    case '30d':
+      convConds.push("created_at >= datetime('now', '-29 days', 'start of day')");
+      visitConds.push("visited_at >= datetime('now', '-29 days', 'start of day')");
+      break;
+    default:
+      break;
+  }
+
+  if (isCountryFiltered) {
+    convConds.push(`UPPER(TRIM(country)) = '${country}'`);
+    visitConds.push(`UPPER(TRIM(country)) = '${country}'`);
+  }
+
+  const convWhere = convConds.length > 0 ? `WHERE ${convConds.join(' AND ')}` : '';
+  const visitWhere = visitConds.length > 0 ? `WHERE ${visitConds.join(' AND ')}` : '';
+
+  try {
+    await ensureSchemaAndSeed(db);
+
+    const [typeRes, convUtmRes, visitUtmRes] = await Promise.all([
+      db
+        .prepare(
+          `SELECT event_type, COUNT(*) AS cnt
+           FROM conversion_events
+           ${convWhere}
+           GROUP BY event_type`
+        )
+        .all<{ event_type: ConversionEventType; cnt: number }>(),
+      db
+        .prepare(
+          `SELECT
+             COALESCE(NULLIF(TRIM(utm_source), ''), 'direct') AS utm_source,
+             COALESCE(NULLIF(TRIM(utm_campaign), ''), '-') AS utm_campaign,
+             SUM(CASE WHEN event_type = 'whatsapp_click' THEN 1 ELSE 0 END) AS whatsapp_clicks,
+             SUM(CASE WHEN event_type = 'tel_click' THEN 1 ELSE 0 END) AS tel_clicks,
+             SUM(CASE WHEN event_type = 'quote_submit' THEN 1 ELSE 0 END) AS quote_submits,
+             COUNT(*) AS total_conversions
+           FROM conversion_events
+           ${convWhere}
+           GROUP BY 1, 2
+           ORDER BY total_conversions DESC
+           LIMIT 15`
+        )
+        .all<{
+          utm_source: string;
+          utm_campaign: string;
+          whatsapp_clicks: number;
+          tel_clicks: number;
+          quote_submits: number;
+          total_conversions: number;
+        }>(),
+      db
+        .prepare(
+          `SELECT
+             COALESCE(NULLIF(TRIM(utm_source), ''), 'direct') AS utm_source,
+             COALESCE(NULLIF(TRIM(utm_campaign), ''), '-') AS utm_campaign,
+             COUNT(*) AS visits
+           FROM page_visits
+           ${visitWhere}
+           GROUP BY 1, 2
+           ORDER BY visits DESC
+           LIMIT 15`
+        )
+        .all<{ utm_source: string; utm_campaign: string; visits: number }>(),
+    ]);
+
+    let whatsappClicks = 0;
+    let telClicks = 0;
+    let quoteSubmits = 0;
+    for (const row of typeRes.results || []) {
+      const cnt = Number(row.cnt || 0);
+      if (row.event_type === 'whatsapp_click') whatsappClicks = cnt;
+      else if (row.event_type === 'tel_click') telClicks = cnt;
+      else if (row.event_type === 'quote_submit') quoteSubmits = cnt;
+    }
+
+    const utmMap = new Map<string, UtmAttributionRow>();
+    for (const v of visitUtmRes.results || []) {
+      const key = `${v.utm_source}::${v.utm_campaign}`;
+      utmMap.set(key, {
+        utmSource: v.utm_source,
+        utmCampaign: v.utm_campaign,
+        visits: Number(v.visits || 0),
+        whatsappClicks: 0,
+        telClicks: 0,
+        quoteSubmits: 0,
+        totalConversions: 0,
+      });
+    }
+    for (const c of convUtmRes.results || []) {
+      const key = `${c.utm_source}::${c.utm_campaign}`;
+      const existing = utmMap.get(key) || {
+        utmSource: c.utm_source,
+        utmCampaign: c.utm_campaign,
+        visits: 0,
+        whatsappClicks: 0,
+        telClicks: 0,
+        quoteSubmits: 0,
+        totalConversions: 0,
+      };
+      existing.whatsappClicks = Number(c.whatsapp_clicks || 0);
+      existing.telClicks = Number(c.tel_clicks || 0);
+      existing.quoteSubmits = Number(c.quote_submits || 0);
+      existing.totalConversions = Number(c.total_conversions || 0);
+      utmMap.set(key, existing);
+    }
+
+    const utmBreakdown = Array.from(utmMap.values()).sort(
+      (a, b) => b.totalConversions - a.totalConversions || b.visits - a.visits
+    );
+
+    return {
+      whatsappClicks,
+      telClicks,
+      quoteSubmits,
+      totalConversions: whatsappClicks + telClicks + quoteSubmits,
+      utmBreakdown,
+    };
+  } catch (err) {
+    console.error('D1 getConversionStats error:', err);
+    return empty;
   }
 }

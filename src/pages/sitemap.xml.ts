@@ -1,4 +1,5 @@
 import type { APIRoute } from 'astro';
+import { AREA_PROFILES } from '../data/areas';
 import { getBlogPosts, getRuntimeEnv } from '../utils/db';
 
 export const GET: APIRoute = async ({ locals, site }) => {
@@ -66,7 +67,26 @@ export const GET: APIRoute = async ({ locals, site }) => {
     })),
   ];
 
-  const allUrls = [...staticUrls, ...blogUrls];
+  const areaUrls = AREA_PROFILES.flatMap((area) => [
+    {
+      loc: `${siteOrigin}/areas/${area.slug}`,
+      lastmod: now,
+      changefreq: 'weekly',
+      priority: '0.9',
+      arAlt: `${siteOrigin}/areas/${area.slug}`,
+      enAlt: `${siteOrigin}/en/areas/${area.slug}`,
+    },
+    {
+      loc: `${siteOrigin}/en/areas/${area.slug}`,
+      lastmod: now,
+      changefreq: 'weekly',
+      priority: '0.8',
+      arAlt: `${siteOrigin}/areas/${area.slug}`,
+      enAlt: `${siteOrigin}/en/areas/${area.slug}`,
+    },
+  ]);
+
+  const allUrls = [...staticUrls, ...areaUrls, ...blogUrls];
 
   const sitemapXml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">

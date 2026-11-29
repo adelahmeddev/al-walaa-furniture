@@ -1,0 +1,390 @@
+---
+import Layout from '../layouts/Layout.astro';
+import Header from './Header.astro';
+import Breadcrumbs from './Breadcrumbs.astro';
+import CTABanner from './CTABanner.astro';
+import WhatsAppButton from './WhatsAppButton.astro';
+import Footer from './Footer.astro';
+import { AREA_PROFILES, type AreaProfile } from '../data/areas';
+import { buildBlogFaqSchema, buildBreadcrumbSchema, buildSeoSchemas } from '../utils/seo';
+import { buildWhatsAppLink, getInitialSettings, type SiteSettings } from '../utils/settings';
+import {
+  MapPin,
+  Clock,
+  ShieldCheck,
+  Truck,
+  CheckCircle2,
+  MessageCircle,
+  Phone,
+  ArrowUpFromLine,
+  ChevronDown,
+} from '@lucide/astro';
+
+interface Props {
+  area: AreaProfile;
+  lang: 'ar' | 'en';
+  settings?: SiteSettings;
+}
+
+const { area, lang, settings = getInitialSettings() } = Astro.props;
+const isAr = lang === 'ar';
+const data = isAr ? area.ar : area.en;
+
+const siteOrigin = (Astro.site?.toString() || 'https://alwalaamoving.com').replace(/\/$/, '');
+const pagePath = isAr ? `/areas/${area.slug}` : `/en/areas/${area.slug}`;
+const pageUrl = `${siteOrigin}${pagePath}`;
+
+const breadcrumbs = isAr
+  ? [
+      { name: 'الرئيسية', url: '/' },
+      { name: 'مناطق الخدمة', url: '/#areas' },
+      { name: `نقل عفش ${data.name}` },
+    ]
+  : [
+      { name: 'Home', url: '/en/' },
+      { name: 'Service Areas', url: '/en/#areas' },
+      { name: `Moving in ${data.name}` },
+    ];
+
+const baseSchemas = buildSeoSchemas(lang, siteOrigin, pageUrl, settings);
+const breadcrumbSchema = buildBreadcrumbSchema(breadcrumbs, siteOrigin);
+const faqSchema = buildBlogFaqSchema(data.faqs);
+
+const areaServiceSchema: Record<string, unknown> = {
+  '@context': 'https://schema.org',
+  '@type': 'Service',
+  name: isAr ? `نقل عفش في ${data.name}` : `Furniture Moving in ${data.name}`,
+  description: data.seoDescription,
+  provider: {
+    '@type': 'MovingCompany',
+    '@id': `${siteOrigin}/#organization`,
+  },
+  areaServed: {
+    '@type': 'Place',
+    name: `${data.name}, ${data.governorate}, Egypt`,
+  },
+  serviceType: isAr ? 'نقل وتغليف الأثاث وونش رفع هيدروليكي' : 'Furniture Moving, Packing & Hydraulic Hoist',
+};
+
+const customSchemas: Record<string, unknown>[] = [
+  ...baseSchemas,
+  areaServiceSchema,
+  breadcrumbSchema,
+  ...(faqSchema ? [faqSchema] : []),
+];
+
+const defaultMsg = isAr
+  ? `مرحباً شركة الولاء، أريد عرض سعر لنقل عفش في ${data.name} مع خصم 20%`
+  : `Hello Al Walaa Moving, I would like a quote for moving in ${data.name} with the 20% discount`;
+const whatsappLink = buildWhatsAppLink(settings.whatsappNumber, defaultMsg);
+
+const otherAreas = AREA_PROFILES.filter((a) => a.slug !== area.slug);
+const roomSizes = isAr
+  ? ['شقة غرفتين', 'استوديو / غرفة واحدة', 'شقة 3 غرف', 'فيلا / مكتب']
+  : ['2-Bedroom Apartment', 'Studio / 1-Bedroom', '3-Bedroom Apartment', 'Villa / Office'];
+---
+
+<Layout
+  title={data.seoTitle}
+  description={data.seoDescription}
+  lang={lang}
+  settings={settings}
+  customSchemas={customSchemas}
+  alternateAr={`/areas/${area.slug}`}
+  alternateEn={`/en/areas/${area.slug}`}
+>
+  <Header lang={lang} settings={settings} />
+
+  <main id="main-content" tabindex="-1">
+    <!-- Area Hero -->
+    <section class="dark-surface relative pt-28 pb-12 sm:pt-36 sm:pb-20 bg-primary-900 text-white overflow-hidden">
+      <div class="absolute inset-0 bg-gradient-to-b from-primary-900 via-primary-900/95 to-primary-900" aria-hidden="true"></div>
+      <div class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="mb-5">
+          <Breadcrumbs items={breadcrumbs} lang={lang} />
+        </div>
+
+        <div class="grid lg:grid-cols-12 gap-8 items-center">
+          <div class="lg:col-span-7">
+            <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-accent-500/15 border border-accent-400/30 text-accent-300 text-xs font-bold mb-4">
+              <MapPin class="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{data.governorate} — {data.name}</span>
+            </div>
+
+            <h1 class="heading-hero font-extrabold tracking-tight text-white mb-4">
+              {data.heroHeadline}
+            </h1>
+
+            <p class="text-sm sm:text-lg text-slate-200 max-w-[58ch] leading-relaxed mb-6">
+              {data.heroSubheadline}
+            </p>
+
+            <div class="grid grid-cols-1 min-[360px]:grid-cols-2 sm:flex gap-3 mb-7">
+              <a
+                href={whatsappLink}
+                data-contact-whatsapp
+                target="_blank"
+                rel="noopener noreferrer"
+                class="inline-flex items-center justify-center gap-2 px-6 py-3.5 text-sm sm:text-base font-bold rounded-xl text-white bg-whatsapp hover:bg-whatsapp-hover transition-all shadow-md min-h-[50px]"
+              >
+                <MessageCircle class="w-5 h-5" aria-hidden="true" />
+                <span>{isAr ? `اطلب عرض سعر في ${data.name}` : `Get ${data.name} Quote`}</span>
+              </a>
+
+              <a
+                href={`tel:${settings.phone}`}
+                data-contact-tel
+                class="inline-flex items-center justify-center gap-2 px-6 py-3.5 text-sm sm:text-base font-bold rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/20 transition-all min-h-[50px]"
+              >
+                <Phone class="w-5 h-5 text-accent-300" aria-hidden="true" />
+                <span dir="ltr">{settings.displayPhone}</span>
+              </a>
+            </div>
+
+            <div class="grid grid-cols-3 gap-3 pt-5 border-t border-white/15">
+              <div class="flex items-center gap-2">
+                <Clock class="w-5 h-5 text-accent-300 shrink-0" aria-hidden="true" />
+                <div>
+                  <div class="text-xs font-bold text-white">{data.arrivalTime}</div>
+                  <div class="text-[11px] text-slate-300">{isAr ? 'متوسط الوصول' : 'Arrival Time'}</div>
+                </div>
+              </div>
+              <div class="flex items-center gap-2">
+                <ShieldCheck class="w-5 h-5 text-emerald-300 shrink-0" aria-hidden="true" />
+                <div>
+                  <div class="text-xs font-bold text-white">{isAr ? 'ضمان مكتوب' : 'Written Guarantee'}</div>
+                  <div class="text-[11px] text-slate-300">{isAr ? 'ضد الكسر والخدش' : 'Zero-damage cover'}</div>
+                </div>
+              </div>
+              <div class="flex items-center gap-2">
+                <Truck class="w-5 h-5 text-accent-300 shrink-0" aria-hidden="true" />
+                <div>
+                  <div class="text-xs font-bold text-white">{isAr ? 'ونش للدور 20' : 'Hoist to Floor 20'}</div>
+                  <div class="text-[11px] text-slate-300">{isAr ? 'هيدروليكي حديث' : 'Hydraulic lift'}</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Area Quick Quote Form -->
+          <div class="lg:col-span-5">
+            <div class="light-surface bg-white text-slate-900 rounded-2xl p-5 sm:p-7 shadow-elevated border border-stone-200">
+              <span class="inline-flex items-center px-2.5 py-1 rounded-md bg-accent-50 text-accent-700 border border-accent-200 text-xs font-bold mb-2.5">
+                {isAr ? `خصم 20% لأهالي ${data.name}` : `20% Off in ${data.name}`}
+              </span>
+              <h2 class="text-lg sm:text-xl font-bold text-primary-900">
+                {isAr ? `احجز نقلة في ${data.name}` : `Book Your Move in ${data.name}`}
+              </h2>
+              <p class="text-xs text-slate-600 mt-1 mb-4">
+                {isAr ? 'احصل على سعر ثابت خلال دقائق بدون أي مصاريف مخفية.' : 'Receive a fixed upfront quote in minutes.'}
+              </p>
+
+              <form id="area-quote-form" class="space-y-3">
+                <div>
+                  <label for="area-from" class="block text-xs font-bold text-slate-700 mb-1">
+                    {isAr ? 'من منطقة' : 'Moving From'}
+                  </label>
+                  <input
+                    id="area-from"
+                    type="text"
+                    value={data.name}
+                    required
+                    class="w-full bg-surface-warm border border-stone-300 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-900"
+                  />
+                </div>
+                <div>
+                  <label for="area-to" class="block text-xs font-bold text-slate-700 mb-1">
+                    {isAr ? 'إلى منطقة' : 'Moving To'}
+                  </label>
+                  <input
+                    id="area-to"
+                    type="text"
+                    placeholder={isAr ? 'مثال: التجمع الخامس أو مدينة نصر' : 'e.g. New Cairo or Nasr City'}
+                    value={data.name}
+                    required
+                    class="w-full bg-surface-warm border border-stone-300 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-900"
+                  />
+                </div>
+                <div>
+                  <label for="area-size" class="block text-xs font-bold text-slate-700 mb-1">
+                    {isAr ? 'حجم الشقة' : 'Property Size'}
+                  </label>
+                  <div class="relative">
+                    <select id="area-size" class="w-full appearance-none bg-surface-warm border border-stone-300 rounded-xl ps-3 pe-9 py-2.5 text-sm font-medium text-slate-900">
+                      {roomSizes.map((s) => <option value={s}>{s}</option>)}
+                    </select>
+                    <ChevronDown class="w-4 h-4 text-slate-600 pointer-events-none absolute top-1/2 -translate-y-1/2 end-3" aria-hidden="true" />
+                  </div>
+                </div>
+                <div>
+                  <label for="area-phone" class="block text-xs font-bold text-slate-700 mb-1">
+                    {isAr ? 'رقم الموبايل (اختياري)' : 'Mobile Number (optional)'}
+                  </label>
+                  <input
+                    id="area-phone"
+                    type="tel"
+                    dir="ltr"
+                    placeholder={isAr ? '010xxxxxxxx' : '+20 10x xxx xxxx'}
+                    class="w-full bg-surface-warm border border-stone-300 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-900 text-start"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  class="w-full bg-whatsapp hover:bg-whatsapp-hover text-white font-bold py-3.5 px-4 rounded-xl shadow-sm transition-all flex items-center justify-center gap-2 text-sm min-h-[48px]"
+                >
+                  <MessageCircle class="w-4 h-4" aria-hidden="true" />
+                  <span>{isAr ? 'احصل على عرض السعر الآن' : 'Get Instant Quote Now'}</span>
+                </button>
+              </form>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Neighborhoods & Local Winch Section -->
+    <section class="py-12 md:py-20 bg-white border-b border-stone-200">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid lg:grid-cols-12 gap-8 items-start">
+        <div class="lg:col-span-7 space-y-6">
+          <div>
+            <h2 class="text-xl sm:text-2xl font-extrabold text-primary-900 mb-3">
+              {isAr ? `الأحياء والشوارع التي نغطيها في ${data.name}` : `Neighborhoods We Cover in ${data.name}`}
+            </h2>
+            <div class="flex flex-wrap gap-2">
+              {data.neighborhoods.map((n) => (
+                <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-warm border border-stone-200 text-xs sm:text-sm font-semibold text-slate-800">
+                  <MapPin class="w-3.5 h-3.5 text-accent shrink-0" aria-hidden="true" />
+                  <span>{n}</span>
+                </span>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <h3 class="text-lg font-extrabold text-primary-900 mb-3">
+              {isAr ? `لماذا يختارنا سكان ${data.name}؟` : `Why ${data.name} Residents Choose Al Walaa`}
+            </h3>
+            <ul class="space-y-2.5">
+              {data.highlights.map((h) => (
+                <li class="flex items-start gap-2.5 text-sm text-slate-700">
+                  <CheckCircle2 class="w-4 h-4 text-whatsapp shrink-0 mt-0.5" aria-hidden="true" />
+                  <span>{h}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+
+        <div class="lg:col-span-5 bg-primary-900 text-white rounded-2xl p-6 space-y-3">
+          <div class="w-10 h-10 rounded-xl bg-accent-400/20 text-accent-300 flex items-center justify-center">
+            <ArrowUpFromLine class="w-5 h-5" aria-hidden="true" />
+          </div>
+          <h3 class="text-lg font-extrabold">
+            {isAr ? `ونش رفع أثاث في ${data.name}` : `Hydraulic Furniture Hoist in ${data.name}`}
+          </h3>
+          <p class="text-sm text-slate-200 leading-relaxed">
+            {data.winchNote}
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Area FAQs -->
+    <section class="py-12 md:py-16 bg-surface-warm border-b border-stone-200">
+      <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+        <h2 class="text-xl sm:text-2xl font-extrabold text-primary-900 text-center mb-8">
+          {isAr ? `أسئلة شائعة عن نقل العفش في ${data.name}` : `FAQs About Moving in ${data.name}`}
+        </h2>
+        <div class="space-y-3">
+          {data.faqs.map((faq) => (
+            <details class="group bg-white rounded-xl border border-stone-200 p-4 sm:p-5">
+              <summary class="font-bold text-sm sm:text-base text-primary-900 cursor-pointer list-none flex items-center justify-between gap-4">
+                <span>{faq.question}</span>
+                <ChevronDown class="w-4 h-4 text-slate-500 group-open:rotate-180 transition-transform shrink-0" aria-hidden="true" />
+              </summary>
+              <p class="text-sm text-slate-600 mt-3 leading-relaxed">{faq.answer}</p>
+            </details>
+          ))}
+        </div>
+      </div>
+    </section>
+
+    <!-- Other Areas Internal Linking -->
+    <section class="py-10 bg-white">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <h2 class="text-base sm:text-lg font-extrabold text-primary-900 mb-4">
+          {isAr ? 'مناطق أخرى نخدمها في القاهرة والجيزة:' : 'Other Areas We Serve in Cairo & Giza:'}
+        </h2>
+        <div class="flex flex-wrap gap-2">
+          {otherAreas.map((other) => {
+            const otherData = isAr ? other.ar : other.en;
+            const href = isAr ? `/areas/${other.slug}` : `/en/areas/${other.slug}`;
+            return (
+              <a
+                href={href}
+                class="px-3.5 py-2 rounded-xl bg-surface-warm hover:bg-primary-900 hover:text-white border border-stone-200 text-xs sm:text-sm font-bold text-slate-800 transition-colors"
+              >
+                {isAr ? `نقل عفش ${otherData.name}` : `Moving in ${otherData.name}`}
+              </a>
+            );
+          })}
+        </div>
+      </div>
+    </section>
+
+    <CTABanner lang={lang} settings={settings} />
+  </main>
+
+  <WhatsAppButton lang={lang} settings={settings} />
+  <Footer lang={lang} settings={settings} />
+</Layout>
+
+<script define:vars={{ defaultWhatsapp: settings.whatsappNumber, lang, areaName: data.name }}>
+  const areaForm = document.getElementById('area-quote-form');
+  areaForm?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const fromVal = document.getElementById('area-from')?.value || areaName;
+    const toVal = document.getElementById('area-to')?.value || areaName;
+    const sizeVal = document.getElementById('area-size')?.value || '';
+    const phoneVal = document.getElementById('area-phone')?.value?.trim() || '';
+
+    let utm = { utmSource: '', utmMedium: '', utmCampaign: '' };
+    try {
+      const rawUtm = sessionStorage.getItem('alwalaa_utm');
+      if (rawUtm) utm = JSON.parse(rawUtm);
+    } catch {}
+
+    const payload = JSON.stringify({
+      fromLocation: fromVal,
+      toLocation: toVal,
+      moveSize: sizeVal,
+      winchNeeded: lang === 'en' ? 'Area Page Inquiry' : 'استفسار صفحة منطقة',
+      phone: phoneVal,
+      lang,
+      pagePath: window.location.pathname,
+      utmSource: utm.utmSource || '',
+      utmMedium: utm.utmMedium || '',
+      utmCampaign: utm.utmCampaign || '',
+    });
+
+    try {
+      if (navigator.sendBeacon) {
+        navigator.sendBeacon('/api/quotes', new Blob([payload], { type: 'application/json' }));
+      } else {
+        fetch('/api/quotes', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: payload,
+          keepalive: true,
+        }).catch(() => {});
+      }
+    } catch {}
+
+    const phoneLine = phoneVal ? (lang === 'en' ? `\n- Phone: ${phoneVal}` : `\n- رقم الموبايل: ${phoneVal}`) : '';
+    const text = lang === 'en'
+      ? `Hello Al Walaa Moving,\nQuote request (${areaName}):\n- From: ${fromVal}\n- To: ${toVal}\n- Size: ${sizeVal}${phoneLine}`
+      : `مرحباً شركة الولاء لنقل الأثاث\nطلب عرض سعر (${areaName}):\n- من: ${fromVal}\n- إلى: ${toVal}\n- الحجم: ${sizeVal}${phoneLine}`;
+
+    window.open(`https://wa.me/${defaultWhatsapp}?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
+  });
+</script>

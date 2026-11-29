@@ -1,0 +1,20 @@
+---
+import AreaLanding from '../../../components/AreaLanding.astro';
+import { getAreaBySlug } from '../../../data/areas';
+import { getRuntimeEnv, getSiteSettings } from '../../../utils/db';
+
+export const prerender = false;
+
+const slug = Astro.params.slug || '';
+const area = getAreaBySlug(slug);
+
+if (!area) {
+  return Astro.redirect('/en/#areas');
+}
+
+const { db } = getRuntimeEnv(Astro.locals);
+const settings = await getSiteSettings(db);
+Astro.response.headers.set('Cache-Control', 'no-store');
+---
+
+<AreaLanding area={area} lang="en" settings={settings} />

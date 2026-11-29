@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { checkAdminAuth, getRuntimeEnv, getTrafficStats } from '../../utils/db';
+import { checkAdminAuth, getConversionStats, getRuntimeEnv, getTrafficStats } from '../../utils/db';
 
 const JSON_HEADERS = {
   'Content-Type': 'application/json; charset=utf-8',
@@ -18,13 +18,17 @@ export const GET: APIRoute = async ({ request, url, locals }) => {
 
   const range = url.searchParams.get('range') || '7d';
   const country = url.searchParams.get('country') || 'EG';
-  const stats = await getTrafficStats(db, range, country);
+  const [stats, conversions] = await Promise.all([
+    getTrafficStats(db, range, country),
+    getConversionStats(db, range, country),
+  ]);
 
   return new Response(
     JSON.stringify({
       ok: true,
       dbConnected: Boolean(db),
       ...stats,
+      conversions,
     }),
     {
       status: 200,

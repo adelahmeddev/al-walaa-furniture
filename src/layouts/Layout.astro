@@ -210,6 +210,60 @@ const schemas = customSchemas && customSchemas.length > 0
           }
         });
       }
+
+      // Persist UTM parameters in sessionStorage & track WhatsApp / Phone conversions
+      const UTM_STORAGE_KEY = 'alwalaa_utm';
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const utmSource = params.get('utm_source') || '';
+        const utmMedium = params.get('utm_medium') || '';
+        const utmCampaign = params.get('utm_campaign') || '';
+        if (utmSource || utmMedium || utmCampaign) {
+          sessionStorage.setItem(
+            UTM_STORAGE_KEY,
+            JSON.stringify({ utmSource, utmMedium, utmCampaign })
+          );
+        }
+      } catch {}
+
+      function getStoredUtm() {
+        try {
+          const raw = sessionStorage.getItem(UTM_STORAGE_KEY);
+          return raw ? JSON.parse(raw) : { utmSource: '', utmMedium: '', utmCampaign: '' };
+        } catch {
+          return { utmSource: '', utmMedium: '', utmCampaign: '' };
+        }
+      }
+
+      document.addEventListener('click', (e) => {
+        const target = e.target as HTMLElement | null;
+        const link = target?.closest('a[data-contact-whatsapp], a[data-contact-tel]');
+        if (!link) return;
+
+        const eventType = link.hasAttribute('data-contact-whatsapp') ? 'whatsapp_click' : 'tel_click';
+        const utm = getStoredUtm();
+        const payload = JSON.stringify({
+          eventType,
+          pagePath: window.location.pathname,
+          utmSource: utm.utmSource || '',
+          utmMedium: utm.utmMedium || '',
+          utmCampaign: utm.utmCampaign || '',
+        });
+
+        try {
+          if (navigator.sendBeacon) {
+            const blob = new Blob([payload], { type: 'application/json' });
+            navigator.sendBeacon('/api/track', blob);
+          } else {
+            fetch('/api/track', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: payload,
+              keepalive: true,
+            }).catch(() => {});
+          }
+        } catch {}
+      });
     </script>
   </body>
 </html>

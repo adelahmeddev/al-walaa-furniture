@@ -85,6 +85,24 @@ const coverageMsg = isAr
   ? encodeURIComponent('مرحباً، أريد تأكيد تغطية منطقتي وتحديد موعد نقل')
   : encodeURIComponent('Hello, I would like to confirm coverage for my area and check availability');
 const whatsappLink = `https://wa.me/${settings.whatsappNumber}?text=${coverageMsg}`;
+const cityLinks: Record<string, string> = {
+  'مدينة نصر': '/areas/nasr-city',
+  'التجمع الأول والخامس': '/areas/new-cairo',
+  'المعادي': '/areas/maadi',
+  'مصر الجديدة': '/areas/heliopolis',
+  'الشيخ زايد': '/areas/sheikh-zayed',
+  '6 أكتوبر': '/areas/6th-of-october',
+  'الهرم وفيصل': '/areas/haram-faisal',
+  'المهندسين والدقي': '/areas/mohandessin-dokki',
+  'Nasr City': '/en/areas/nasr-city',
+  'New Cairo & 5th Settlement': '/en/areas/new-cairo',
+  'Maadi': '/en/areas/maadi',
+  'Heliopolis': '/en/areas/heliopolis',
+  'Sheikh Zayed': '/en/areas/sheikh-zayed',
+  '6th of October': '/en/areas/6th-of-october',
+  'Haram & Faisal': '/en/areas/haram-faisal',
+  'Mohandessin & Dokki': '/en/areas/mohandessin-dokki',
+};
 ---
 
 <section id="areas" class="scroll-mt-28 py-12 md:py-24 bg-white">
@@ -112,11 +130,23 @@ const whatsappLink = `https://wa.me/${settings.whatsappNumber}?text=${coverageMs
           </h3>
 
           <ul class="flex flex-wrap gap-1.5 sm:gap-2">
-            {region.cities.map((city) => (
-              <li class="px-2.5 sm:px-3 py-1 sm:py-1.5 bg-white rounded-lg border border-stone-200 text-slate-700 font-medium text-xs sm:text-sm">
-                {city}
-              </li>
-            ))}
+            {region.cities.map((city) => {
+              const href = cityLinks[city];
+              return href ? (
+                <li>
+                  <a
+                    href={href}
+                    class="inline-block px-2.5 sm:px-3 py-1 sm:py-1.5 bg-white hover:bg-primary-900 hover:text-white hover:border-primary-900 rounded-lg border border-stone-200 text-primary-900 font-semibold text-xs sm:text-sm transition-colors underline decoration-accent/50 underline-offset-4"
+                  >
+                    {city}
+                  </a>
+                </li>
+              ) : (
+                <li class="px-2.5 sm:px-3 py-1 sm:py-1.5 bg-white rounded-lg border border-stone-200 text-slate-700 font-medium text-xs sm:text-sm">
+                  {city}
+                </li>
+              );
+            })}
           </ul>
         </div>
       ))}

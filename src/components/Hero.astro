@@ -232,6 +232,22 @@ const roomSizes = [
               </div>
             </fieldset>
 
+            <!-- Optional Phone for Callback -->
+            <div>
+              <label for="quote-phone" class="block text-xs font-bold text-slate-700 mb-1.5">
+                {isAr ? 'رقم الموبايل (اختياري للمتابعة السريعة)' : 'Mobile Number (optional for fast callback)'}
+              </label>
+              <input
+                id="quote-phone"
+                name="phone"
+                type="tel"
+                dir="ltr"
+                autocomplete="tel"
+                placeholder={isAr ? '010xxxxxxxx' : '+20 10x xxx xxxx'}
+                class="w-full bg-surface-warm border border-stone-300 rounded-xl px-3 py-2.5 min-h-[44px] text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:border-accent text-start"
+              />
+            </div>
+
             <button
               type="submit"
               id="submit-quote-btn"
@@ -260,16 +276,56 @@ const roomSizes = [
     const fromEl = document.getElementById('from-location');
     const toEl = document.getElementById('to-location');
     const sizeEl = document.getElementById('move-size');
+    const phoneEl = document.getElementById('quote-phone');
     const winchEl = document.querySelector('input[name="winch-opt"]:checked');
 
     const fromVal = fromEl ? fromEl.value : '';
     const toVal = toEl ? toEl.value : '';
     const sizeVal = sizeEl ? sizeEl.value : '';
+    const phoneVal = phoneEl ? phoneEl.value.trim() : '';
     const winchVal = winchEl ? winchEl.value : '';
 
+    let utm = { utmSource: '', utmMedium: '', utmCampaign: '' };
+    try {
+      const rawUtm = sessionStorage.getItem('alwalaa_utm');
+      if (rawUtm) utm = JSON.parse(rawUtm);
+    } catch {}
+
+    const payload = JSON.stringify({
+      fromLocation: fromVal,
+      toLocation: toVal,
+      moveSize: sizeVal,
+      winchNeeded: winchVal,
+      phone: phoneVal,
+      lang,
+      pagePath: window.location.pathname,
+      utmSource: utm.utmSource || '',
+      utmMedium: utm.utmMedium || '',
+      utmCampaign: utm.utmCampaign || '',
+    });
+
+    try {
+      if (navigator.sendBeacon) {
+        navigator.sendBeacon('/api/quotes', new Blob([payload], { type: 'application/json' }));
+      } else {
+        fetch('/api/quotes', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: payload,
+          keepalive: true,
+        }).catch(() => {});
+      }
+    } catch {}
+
+    const phoneLine = phoneVal
+      ? lang === 'en'
+        ? `\n- Phone: ${phoneVal}`
+        : `\n- رقم الموبايل: ${phoneVal}`
+      : '';
+
     const text = lang === 'en'
-      ? `Hello Al Walaa Moving,\nQuote & 20% discount request:\n- From: ${fromVal}\n- To: ${toVal}\n- Size: ${sizeVal}\n- Hydraulic Hoist: ${winchVal}\nPlease share the cost estimate and available slots.`
-      : `مرحباً شركة الولاء لنقل الأثاث\nطلب عرض سعر وخصم (20%) لنقل عفش:\n- من: ${fromVal}\n- إلى: ${toVal}\n- الحجم: ${sizeVal}\n- الونش: ${winchVal}\nبرجاء إرسال تفاصيل التكلفة والمواعيد المتاحة.`;
+      ? `Hello Al Walaa Moving,\nQuote & 20% discount request:\n- From: ${fromVal}\n- To: ${toVal}\n- Size: ${sizeVal}\n- Hydraulic Hoist: ${winchVal}${phoneLine}\nPlease share the cost estimate and available slots.`
+      : `مرحباً شركة الولاء لنقل الأثاث\nطلب عرض سعر وخصم (20%) لنقل عفش:\n- من: ${fromVal}\n- إلى: ${toVal}\n- الحجم: ${sizeVal}\n- الونش: ${winchVal}${phoneLine}\nبرجاء إرسال تفاصيل التكلفة والمواعيد المتاحة.`;
 
     const targetUrl = `https://wa.me/${defaultWhatsapp}?text=${encodeURIComponent(text)}`;
     window.open(targetUrl, '_blank', 'noopener,noreferrer');

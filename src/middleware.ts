@@ -18,7 +18,8 @@ export const onRequest = defineMiddleware(async (context, next) => {
     return response;
   }
 
-  const { pathname } = new URL(context.request.url);
+  const reqUrl = new URL(context.request.url);
+  const { pathname, searchParams } = reqUrl;
   if (
     IGNORED_PATH_PREFIXES.some((prefix) => pathname.startsWith(prefix)) ||
     /\.[a-z0-9]+$/i.test(pathname)
@@ -59,6 +60,9 @@ export const onRequest = defineMiddleware(async (context, next) => {
     city,
     country,
     userAgent,
+    utmSource: searchParams.get('utm_source') || '',
+    utmMedium: searchParams.get('utm_medium') || '',
+    utmCampaign: searchParams.get('utm_campaign') || '',
   });
 
   const ctx = (context.locals as { runtime?: { ctx?: { waitUntil?: (p: Promise<unknown>) => void } } }).runtime?.ctx;
