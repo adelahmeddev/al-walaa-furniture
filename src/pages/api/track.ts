@@ -19,7 +19,14 @@ export const POST: APIRoute = async ({ request, locals }) => {
 
   let body: Record<string, unknown> = {};
   try {
-    body = (await request.json()) as Record<string, unknown>;
+    const raw = await request.text();
+    if (raw.length > 16384) {
+      return new Response(JSON.stringify({ ok: false, error: 'Payload too large' }), {
+        status: 413,
+        headers: JSON_HEADERS,
+      });
+    }
+    body = JSON.parse(raw) as Record<string, unknown>;
   } catch {
     return new Response(JSON.stringify({ ok: false, error: 'Invalid JSON' }), {
       status: 400,

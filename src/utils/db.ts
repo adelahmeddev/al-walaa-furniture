@@ -67,11 +67,12 @@ let schemaReadyForDb: WeakSet<D1Database> = new WeakSet();
 export function getRuntimeEnv(locals: App.Locals | Record<string, unknown>): { db?: D1Database; adminKey: string } {
   const env = (locals as { runtime?: { env?: { DB?: D1Database; ADMIN_KEY?: string } } })?.runtime?.env;
   const db = env?.DB;
-  const adminKey = (typeof env?.ADMIN_KEY === 'string' && env.ADMIN_KEY.trim()) || 'mover-dev-2024';
+  const adminKey = typeof env?.ADMIN_KEY === 'string' ? env.ADMIN_KEY.trim() : '';
   return { db, adminKey };
 }
 
 export function checkAdminAuth(request: Request, expectedKey: string): boolean {
+  if (!expectedKey) return false;
   const headerKey =
     request.headers.get('x-admin-key') ||
     request.headers.get('authorization')?.replace(/^Bearer\s+/i, '') ||
@@ -522,6 +523,17 @@ function toBytes(data: unknown): Uint8Array | null {
   return null;
 }
 
+const ALLOWED_UPLOAD_MIME_TYPES = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+  'image/avif',
+  'video/mp4',
+  'video/webm',
+  'video/quicktime',
+]);
+
 export async function saveUploadedFile(
   db: D1Database,
   bytes: Uint8Array,
@@ -529,11 +541,11 @@ export async function saveUploadedFile(
 ): Promise<{ id: string; url: string; sizeBytes: number }> {
   await ensureSchemaAndSeed(db);
 
-  const isImage = mimeType.startsWith('image/');
-  const isVideo = mimeType.startsWith('video/');
-  if (!isImage && !isVideo) {
-    throw new Error('Only image and video files are allowed');
+  const normalizedMime = mimeType.split(';')[0].trim().toLowerCase();
+  if (!ALLOWED_UPLOAD_MIME_TYPES.has(normalizedMime)) {
+    throw new Error('Unsupported file type');
   }
+  mimeType = normalizedMime;
   if (bytes.byteLength === 0 || bytes.byteLength > MAX_UPLOAD_BYTES) {
     throw new Error('File exceeds maximum allowed limit (35 MB)');
   }
@@ -1000,10 +1012,13 @@ export async function getBlogPosts(
 export async function getBlogPostBySlug(
   db: D1Database | undefined,
   slug: string,
-  lang: 'ar' | 'en' = 'ar'
+  lang: 'ar' | 'en' = 'ar',
+  publishedOnly: boolean = true
 ): Promise<BlogPost | null> {
   if (!db) {
-    const post = getDefaultBlogPosts().find((p) => p.slug === slug && p.lang === lang);
+    const post = getDefaultBlogPosts().find(
+      (p) => p.slug === slug && p.lang === lang && (!publishedOnly || p.published !== false)
+    );
     return post || null;
   }
 
@@ -1013,14 +1028,16 @@ export async function getBlogPostBySlug(
       .prepare(`
         SELECT id, slug, lang, title, description, content, excerpt, cover_image, category, tags, read_time, published, featured, views, faq_json, created_at, updated_at
         FROM blog_posts
-        WHERE slug = ? AND lang = ?
+        WHERE slug = ? AND lang = ?${publishedOnly ? ' AND published = 1' : ''}
         LIMIT 1
       `)
       .bind(slug, lang)
       .first<BlogRow>();
 
     if (!row) {
-      const fallback = getDefaultBlogPosts().find((p) => p.slug === slug && p.lang === lang);
+      const fallback = getDefaultBlogPosts().find(
+        (p) => p.slug === slug && p.lang === lang && (!publishedOnly || p.published !== false)
+      );
       return fallback || null;
     }
 

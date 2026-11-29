@@ -15,15 +15,16 @@ const JSON_HEADERS = {
 };
 
 export const GET: APIRoute = async ({ request, locals }) => {
-  const { db } = getRuntimeEnv(locals);
+  const { db, adminKey } = getRuntimeEnv(locals);
   const url = new URL(request.url);
   const slug = url.searchParams.get('slug');
   const lang = (url.searchParams.get('lang') as 'ar' | 'en') || 'ar';
   const category = url.searchParams.get('category') || undefined;
-  const publishedOnly = url.searchParams.get('all') === '1' ? false : true;
+  const includeDrafts = url.searchParams.get('all') === '1' && checkAdminAuth(request, adminKey);
+  const publishedOnly = !includeDrafts;
 
   if (slug) {
-    const post = await getBlogPostBySlug(db, slug, lang);
+    const post = await getBlogPostBySlug(db, slug, lang, publishedOnly);
     if (!post) {
       return new Response(JSON.stringify({ ok: false, error: 'Post not found' }), {
         status: 404,

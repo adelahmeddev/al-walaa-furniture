@@ -41,6 +41,8 @@ export const GET: APIRoute = async ({ params, locals, request }) => {
           'Content-Length': String(chunkLength),
           'Accept-Ranges': 'bytes',
           'Cache-Control': 'public, max-age=31536000, immutable',
+          'X-Content-Type-Options': 'nosniff',
+          'Content-Security-Policy': "default-src 'none'; sandbox",
         },
       });
     }
@@ -52,6 +54,8 @@ export const GET: APIRoute = async ({ params, locals, request }) => {
         'Content-Length': String(file.totalLength),
         'Accept-Ranges': 'bytes',
         'Cache-Control': 'public, max-age=31536000, immutable',
+        'X-Content-Type-Options': 'nosniff',
+        'Content-Security-Policy': "default-src 'none'; sandbox",
       },
     });
   } catch (err) {

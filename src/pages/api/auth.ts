@@ -9,6 +9,13 @@ const JSON_HEADERS = {
 export const POST: APIRoute = async ({ request, locals }) => {
   const { adminKey } = getRuntimeEnv(locals);
 
+  if (!adminKey) {
+    return new Response(JSON.stringify({ ok: false, error: 'ADMIN_KEY is not configured' }), {
+      status: 503,
+      headers: JSON_HEADERS,
+    });
+  }
+
   let keyFromBody = '';
   try {
     const body = (await request.json()) as { key?: string };
