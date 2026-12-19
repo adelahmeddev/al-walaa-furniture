@@ -1195,6 +1195,46 @@ Astro.response.headers.set('Cache-Control', 'no-store');
         </div>
       </dialog>
 
+      <!-- Help dialog when browser notification permission is denied (browser blocks re-prompting) -->
+      <dialog id="notif-help-dialog" class="admin-confirm-dialog" aria-labelledby="notif-help-title">
+        <div class="p-5 sm:p-6 space-y-4">
+          <div class="space-y-1.5">
+            <h1 id="notif-help-title" class="text-base font-extrabold text-white">
+              الإشعارات محظورة في المتصفح حاليًا
+            </h1>
+            <p class="text-xs text-slate-300 leading-relaxed">
+              بعد أي رفض سابق، يمنع المتصفح أي موقع من إعادة إظهار نافذة «سماح» تلقائيًا — لا يمكن تجاوز ذلك برمجيًا. الحل خطوة يدوية واحدة منك ثم تعود الإشعارات:
+            </p>
+          </div>
+          <ol class="text-xs text-slate-200 leading-relaxed list-decimal pe-5 space-y-2">
+            <li>في شريط عنوان المتصفح أعلى الصفحة، اضغط أيقونة <b>القفل</b> على يسار <span class="font-mono" dir="ltr">alwalaamoving.com</span> في نفس شريط العنوان.</li>
+            <li>اختر <b>إعدادات الموقع</b> (Site settings).</li>
+            <li>عند خيار <b>الإشعارات (Notifications)</b> غيّره من «حظر / Block» إلى <b>سماح / Allow</b>.</li>
+            <li>ارجع إلى هذه الصفحة: سيتحول زر «تفعيل الإشعارات» تلقائيًا إلى «مفعّلة»، أو اضغط زر إعادة التحقق بالأسفل.</li>
+          </ol>
+          <p class="text-[11px] text-slate-400 leading-relaxed">
+            في Firefox: القفل ← مزيد من المعلومات ← تبويب الأذونات (Permissions) ← ألغِ حظر الإشعارات لهذا الموقع. ويُفضّل فتح لوحة التحكم في Chrome أو Edge مباشرة (وليس داخل متصفح تطبيق آخر).
+          </p>
+          <div class="grid grid-cols-2 sm:flex items-center justify-end gap-2.5 pt-3 border-t border-white/10">
+            <button
+              type="button"
+              id="notif-help-close-btn"
+              class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 border border-white/10 min-h-[44px]"
+            >
+              فهمت، سأسمح الآن
+            </button>
+            <button
+              type="button"
+              id="notif-help-recheck-btn"
+              autofocus
+              class="px-4 py-2 rounded-xl bg-accent-500 hover:bg-accent-400 text-slate-950 text-xs font-extrabold min-h-[44px]"
+            >
+              إعادة التحقق الآن
+            </button>
+          </div>
+        </div>
+      </dialog>
+
       <!-- ========================================================= -->
       <!-- TAB 2: CONTACT & SOCIAL SETTINGS                          -->
       <!-- ========================================================= -->
@@ -2804,6 +2844,9 @@ Astro.response.headers.set('Cache-Control', 'no-store');
     const notifEnableBtn = document.getElementById('notif-enable-btn');
     const notifEnableLabel = document.getElementById('notif-enable-label');
     const notifEnableLabelMobile = document.getElementById('notif-enable-label-mobile');
+    const notifHelpDialog = document.getElementById('notif-help-dialog');
+    const notifHelpCloseBtn = document.getElementById('notif-help-close-btn');
+    const notifHelpRecheckBtn = document.getElementById('notif-help-recheck-btn');
     const NOTIF_POLL_MS = 60000;
     let notifPollTimer = null;
     let notifBaselineLoaded = false;
@@ -2852,6 +2895,13 @@ Astro.response.headers.set('Cache-Control', 'no-store');
       }
     }
 
+    function openNotifHelp() {
+      syncNotifPermissionBtn();
+      if (notifHelpDialog && typeof notifHelpDialog.showModal === 'function' && !notifHelpDialog.open) {
+        notifHelpDialog.showModal();
+      }
+    }
+
     async function requestNotifPermission() {
       if (!('Notification' in window)) {
         showToast('المتصفح الحالي لا يدعم الإشعارات الفورية.', true);
@@ -2869,8 +2919,7 @@ Astro.response.headers.set('Cache-Control', 'no-store');
         return;
       }
       if (Notification.permission === 'denied') {
-        showToast('الإشعارات محظورة من المتصفح. اسمح بها من أيقونة القفل في شريط العنوان ثم حدّث الصفحة.', true);
-        syncNotifPermissionBtn();
+        openNotifHelp();
         return;
       }
       // Direct user click -> ask the browser for permission right now
@@ -2886,7 +2935,7 @@ Astro.response.headers.set('Cache-Control', 'no-store');
           });
           showToast('تم قبول إذن المتصفح — ستصلك الإشعارات الفورية عند وصول طلب جديد.');
         } else if (result === 'denied') {
-          showToast('تم رفض إذن الإشعارات من المتصفح. يمكنك السماح لاحقًا من إعدادات الموقع في المتصفح.', true);
+          openNotifHelp();
         } else {
           showToast('لم يتم منح إذن الإشعارات بعد. اضغط «تفعيل الإشعارات» مرة أخرى ثم اختر سماح (Allow).', true);
         }
@@ -3097,6 +3146,31 @@ Astro.response.headers.set('Cache-Control', 'no-store');
     });
     notifPermissionBtn?.addEventListener('click', requestNotifPermission);
     notifEnableBtn?.addEventListener('click', requestNotifPermission);
+
+    notifHelpCloseBtn?.addEventListener('click', () => {
+      if (notifHelpDialog?.open) notifHelpDialog.close();
+    });
+    notifHelpRecheckBtn?.addEventListener('click', () => {
+      syncNotifPermissionBtn();
+      if ('Notification' in window && Notification.permission === 'granted') {
+        if (notifHelpDialog?.open) notifHelpDialog.close();
+        showBrowserNotification({
+          id: `notif-test-${Date.now()}`,
+          title: 'تم تفعيل الإشعارات بنجاح',
+          body: 'ستصلك إشعارات فورية عند وصول طلب فورم جديد.',
+          refId: '',
+        });
+        showToast('تم قبول إذن المتصفح — ستصلك الإشعارات الفورية عند وصول طلب جديد.');
+      } else {
+        showToast('ما زالت الإشعارات محظورة من المتصفح. سمِح بها من إعدادات الموقع ثم حاول مرة أخرى.', true);
+      }
+    });
+
+    // Re-sync button state when returning to the tab (after allowing in browser site settings)
+    window.addEventListener('focus', () => syncNotifPermissionBtn());
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') syncNotifPermissionBtn();
+    });
 
     (async () => {
       const urlParams = new URLSearchParams(window.location.search);
