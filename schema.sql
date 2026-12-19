@@ -81,6 +81,19 @@ CREATE TABLE IF NOT EXISTS quote_requests (
 CREATE INDEX IF NOT EXISTS idx_quotes_status ON quote_requests(status);
 CREATE INDEX IF NOT EXISTS idx_quotes_created ON quote_requests(created_at);
 
+CREATE TABLE IF NOT EXISTS admin_notifications (
+  id TEXT PRIMARY KEY,
+  type TEXT NOT NULL DEFAULT 'new_quote',
+  ref_id TEXT NOT NULL DEFAULT '',
+  title TEXT NOT NULL,
+  body TEXT NOT NULL DEFAULT '',
+  is_read INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_notif_read_created ON admin_notifications(is_read, created_at);
+CREATE INDEX IF NOT EXISTS idx_notif_ref ON admin_notifications(ref_id);
+
 CREATE TABLE IF NOT EXISTS conversion_events (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   event_type TEXT NOT NULL CHECK (event_type IN ('whatsapp_click', 'tel_click', 'quote_submit')),

@@ -24,6 +24,8 @@ import {
   BookOpen,
   Video,
   Upload,
+  Bell,
+  BellRing,
 } from '@lucide/astro';
 
 export const prerender = false;
@@ -592,6 +594,47 @@ Astro.response.headers.set('Cache-Control', 'no-store');
         </div>
 
         <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <!-- Admin Notifications Bell (admin-only) -->
+          <div class="relative" id="notif-wrap">
+            <button
+              type="button"
+              id="notif-bell-btn"
+              aria-label="الإشعارات"
+              aria-haspopup="true"
+              aria-expanded="false"
+              class="relative inline-flex items-center justify-center w-11 h-11 sm:w-auto sm:h-auto sm:px-3 sm:py-2 rounded-xl bg-slate-800/80 hover:bg-slate-700/90 active:scale-[0.98] text-slate-200 hover:text-white border border-white/10 transition-all duration-200 min-h-[44px]"
+            >
+              <Bell id="notif-bell-icon" class="w-5 h-5 text-amber-300 shrink-0" aria-hidden="true" />
+              <span id="notif-badge" class="hidden absolute -top-1.5 -end-1.5 min-w-[20px] h-5 px-1 rounded-full bg-rose-500 text-white text-[10px] font-extrabold leading-none items-center justify-center border-2 border-[#071224]">0</span>
+            </button>
+
+            <div
+              id="notif-panel"
+              class="hidden absolute end-0 top-[calc(100%+0.5rem)] w-[calc(100vw-1.5rem)] max-w-sm sm:w-96 bg-slate-900/98 backdrop-blur-xl border border-white/15 rounded-2xl shadow-2xl shadow-black/70 overflow-hidden z-50"
+              role="dialog"
+              aria-label="إشعارات طلبات الفورم"
+            >
+              <div class="flex items-center justify-between gap-2 px-4 py-3 border-b border-white/10 bg-slate-950/60">
+                <h2 class="text-sm font-extrabold text-white flex items-center gap-1.5">
+                  <BellRing class="w-4 h-4 text-amber-300" aria-hidden="true" />
+                  <span>إشعارات الطلبات</span>
+                </h2>
+                <button type="button" id="notif-mark-all-btn" class="text-[11px] font-bold text-accent-300 hover:text-accent-200 px-2 py-1.5 rounded-lg hover:bg-accent-500/10 transition-colors min-h-[36px]">
+                  تمييز الكل كمقروء
+                </button>
+              </div>
+              <button type="button" id="notif-permission-btn" class="hidden w-full text-start px-4 py-2.5 text-[11px] font-bold text-amber-200 bg-amber-500/10 border-b border-amber-400/20 hover:bg-amber-500/15 transition-colors">
+                تفعيل إشعارات المتصفح الفورية عند وصول طلب جديد
+              </button>
+              <div id="notif-list" class="max-h-[60dvh] overflow-y-auto overscroll-contain divide-y divide-white/5">
+                <div class="py-8 text-center text-xs text-slate-400">جاري تحميل الإشعارات...</div>
+              </div>
+              <button type="button" id="notif-view-all-btn" class="w-full px-4 py-3 text-xs font-bold text-slate-200 hover:text-white bg-slate-950/70 border-t border-white/10 hover:bg-slate-800/80 transition-colors min-h-[44px]">
+                عرض كل الطلبات في تبويب الطلبات (CRM)
+              </button>
+            </div>
+          </div>
+
           <a
             href="/"
             target="_blank"
@@ -2388,6 +2431,7 @@ Astro.response.headers.set('Cache-Control', 'no-store');
         loadTrafficData(currentTrafficRange);
       }
       loadLeads(false);
+      if (typeof startNotificationPolling === 'function') startNotificationPolling();
     }
 
     // =========================================================
@@ -2562,6 +2606,7 @@ Astro.response.headers.set('Cache-Control', 'no-store');
 
       items.forEach((item) => {
         const tr = document.createElement('tr');
+        tr.dataset.leadId = item.id;
 
         // 1. Row Header: Route, Size, Winch, Timestamp
         const th = document.createElement('th');
@@ -2733,6 +2778,245 @@ Astro.response.headers.set('Cache-Control', 'no-store');
     leadsSearchInput?.addEventListener('input', applyLeadFilters);
     refreshLeadsBtn?.addEventListener('click', () => loadLeads(true));
 
+    // =========================================================
+    // ADMIN NOTIFICATIONS (new form requests, admin-only)
+    // Polling every 60s + browser push while dashboard is open
+    // =========================================================
+    const notifBellBtn = document.getElementById('notif-bell-btn');
+    const notifPanel = document.getElementById('notif-panel');
+    const notifListEl = document.getElementById('notif-list');
+    const notifBadgeEl = document.getElementById('notif-badge');
+    const notifMarkAllBtn = document.getElementById('notif-mark-all-btn');
+    const notifViewAllBtn = document.getElementById('notif-view-all-btn');
+    const notifPermissionBtn = document.getElementById('notif-permission-btn');
+    const NOTIF_POLL_MS = 60000;
+    let notifPollTimer = null;
+    let notifBaselineLoaded = false;
+    let notificationsCache = [];
+    const knownNotifIds = new Set();
+
+    function updateNotifBadge(unreadCount) {
+      if (!notifBadgeEl) return;
+      const count = Number(unreadCount || 0);
+      notifBadgeEl.textContent = count > 99 ? '99+' : String(count);
+      notifBadgeEl.classList.toggle('hidden', count === 0);
+      notifBadgeEl.classList.toggle('flex', count > 0);
+      notifBadgeEl.classList.toggle('animate-pulse', count > 0);
+    }
+
+    function syncNotifPermissionBtn() {
+      if (!notifPermissionBtn) return;
+      const supported = 'Notification' in window;
+      notifPermissionBtn.classList.toggle('hidden', !supported || Notification.permission !== 'default');
+    }
+
+    function showBrowserNotification(item) {
+      try {
+        if (!('Notification' in window) || Notification.permission !== 'granted') return;
+        const n = new Notification(item.title || 'طلب تسعير جديد', {
+          body: item.body || '',
+          icon: '/logo.jpg',
+          tag: item.id,
+        });
+        n.onclick = () => {
+          window.focus();
+          openNotificationRef(item);
+        };
+      } catch {}
+    }
+
+    function highlightLead(refId) {
+      if (!refId) return;
+      if (leadsStatusFilter) leadsStatusFilter.value = '';
+      if (leadsSearchInput) leadsSearchInput.value = '';
+      applyLeadFilters();
+      let attempts = 0;
+      const tryHighlight = () => {
+        attempts += 1;
+        const safeRefId = window.CSS?.escape ? CSS.escape(refId) : refId;
+        const row = leadsListEl?.querySelector(`tr[data-lead-id="${safeRefId}"]`);
+        if (row) {
+          row.scrollIntoView({ block: 'center', behavior: 'smooth' });
+          row.classList.add('bg-amber-400/10');
+          row.style.setProperty('box-shadow', 'inset 3px 0 0 rgb(251 191 36 / 0.9)');
+          setTimeout(() => {
+            row.classList.remove('bg-amber-400/10');
+            row.style.removeProperty('box-shadow');
+          }, 4000);
+          return;
+        }
+        if (attempts < 6) setTimeout(tryHighlight, 500);
+      };
+      tryHighlight();
+    }
+
+    async function openNotificationRef(item) {
+      closeNotifPanel();
+      if (item && !item.isRead) {
+        await markNotificationRead(item.id);
+      }
+      switchTab('leads');
+      loadLeads(false);
+      if (item?.refId) setTimeout(() => highlightLead(item.refId), 350);
+    }
+
+    function renderNotifications(items) {
+      if (!notifListEl) return;
+      notificationsCache = Array.isArray(items) ? items : [];
+      notifListEl.replaceChildren();
+
+      if (notificationsCache.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'py-8 px-4 text-center text-xs text-slate-400';
+        empty.textContent = 'لا توجد إشعارات بعد. ستظهر هنا طلبات الفورم الجديدة فور وصولها.';
+        notifListEl.append(empty);
+        return;
+      }
+
+      notificationsCache.forEach((item) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `w-full text-start px-4 py-3 hover:bg-slate-800/80 transition-colors ${item.isRead ? '' : 'bg-amber-400/[0.06]'}`;
+
+        const topRow = document.createElement('div');
+        topRow.className = 'flex items-center justify-between gap-2';
+        const titleEl = document.createElement('span');
+        titleEl.className = `text-xs ${item.isRead ? 'font-bold text-slate-300' : 'font-extrabold text-white'}`;
+        titleEl.textContent = item.title || 'طلب تسعير جديد';
+        const timeEl = document.createElement('span');
+        timeEl.className = 'text-[10px] text-slate-400 tabular-nums shrink-0';
+        timeEl.textContent = formatLeadDate(item.createdAt);
+        topRow.append(titleEl, timeEl);
+
+        const bodyEl = document.createElement('div');
+        bodyEl.className = 'text-[11px] text-slate-300 mt-1 leading-relaxed';
+        bodyEl.textContent = item.body || '—';
+
+        const statusEl = document.createElement('div');
+        statusEl.className = 'text-[10px] mt-1.5 font-bold ' + (item.isRead ? 'text-slate-500' : 'text-amber-300');
+        statusEl.textContent = item.isRead ? 'تمت القراءة' : 'جديد — انقر للعرض في الطلبات';
+
+        btn.append(topRow, bodyEl, statusEl);
+        btn.addEventListener('click', () => openNotificationRef(item));
+        notifListEl.append(btn);
+      });
+    }
+
+    async function fetchNotifications() {
+      const key = getAdminKey();
+      if (!key) return;
+      try {
+        const res = await fetch('/api/notifications?limit=20', {
+          headers: { 'x-admin-key': key },
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        const items = Array.isArray(data.items) ? data.items : [];
+
+        const freshItems = items.filter((i) => !knownNotifIds.has(i.id));
+        items.forEach((i) => knownNotifIds.add(i.id));
+        updateNotifBadge(data.unreadCount || 0);
+        renderNotifications(items);
+        syncNotifPermissionBtn();
+
+        if (notifBaselineLoaded && freshItems.length > 0) {
+          freshItems.slice().reverse().forEach((item) => showBrowserNotification(item));
+          loadLeads(false);
+        }
+        notifBaselineLoaded = true;
+      } catch {}
+    }
+
+    async function markNotificationRead(id) {
+      try {
+        const res = await fetch('/api/notifications', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json', 'x-admin-key': getAdminKey() },
+          body: JSON.stringify({ id }),
+        });
+        if (res.ok) await fetchNotifications();
+      } catch {}
+    }
+
+    async function markAllNotificationsRead() {
+      try {
+        const res = await fetch('/api/notifications', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json', 'x-admin-key': getAdminKey() },
+          body: JSON.stringify({ all: true }),
+        });
+        if (res.ok) {
+          await fetchNotifications();
+          showToast('تم تمييز كل الإشعارات كمقروءة.');
+        }
+      } catch {}
+    }
+
+    function closeNotifPanel() {
+      if (!notifPanel) return;
+      notifPanel.classList.add('hidden');
+      notifBellBtn?.setAttribute('aria-expanded', 'false');
+    }
+
+    function toggleNotifPanel() {
+      if (!notifPanel) return;
+      const isHidden = notifPanel.classList.contains('hidden');
+      if (isHidden) {
+        notifPanel.classList.remove('hidden');
+        notifBellBtn?.setAttribute('aria-expanded', 'true');
+        syncNotifPermissionBtn();
+        fetchNotifications();
+      } else {
+        closeNotifPanel();
+      }
+    }
+
+    function startNotificationPolling() {
+      fetchNotifications();
+      if (notifPollTimer) clearInterval(notifPollTimer);
+      notifPollTimer = setInterval(() => {
+        if (getAdminKey() && !dashboard?.classList.contains('hidden')) {
+          fetchNotifications();
+        }
+      }, NOTIF_POLL_MS);
+    }
+
+    function stopNotificationPolling() {
+      if (notifPollTimer) {
+        clearInterval(notifPollTimer);
+        notifPollTimer = null;
+      }
+      notifBaselineLoaded = false;
+      knownNotifIds.clear();
+    }
+
+    notifBellBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      toggleNotifPanel();
+    });
+    notifPanel?.addEventListener('click', (e) => e.stopPropagation());
+    document.addEventListener('click', (e) => {
+      if (notifPanel && !notifPanel.classList.contains('hidden') && !e.target.closest('#notif-wrap')) {
+        closeNotifPanel();
+      }
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeNotifPanel();
+    });
+    notifMarkAllBtn?.addEventListener('click', markAllNotificationsRead);
+    notifViewAllBtn?.addEventListener('click', () => {
+      closeNotifPanel();
+      switchTab('leads');
+    });
+    notifPermissionBtn?.addEventListener('click', async () => {
+      if (!('Notification' in window)) return;
+      try {
+        const result = await Notification.requestPermission();
+        if (result === 'granted') showToast('تم تفعيل إشعارات المتصفح الفورية.');
+      } catch {}
+      syncNotifPermissionBtn();
+    });
+
     (async () => {
       const urlParams = new URLSearchParams(window.location.search);
       const keyParam = urlParams.get('key');
@@ -2753,6 +3037,7 @@ Astro.response.headers.set('Cache-Control', 'no-store');
     });
 
     lockBtn?.addEventListener('click', () => {
+      if (typeof stopNotificationPolling === 'function') stopNotificationPolling();
       sessionStorage.removeItem(SESSION_KEY);
       window.location.href = '/admin';
     });

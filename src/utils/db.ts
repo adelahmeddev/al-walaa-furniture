@@ -214,6 +214,19 @@ async function ensureSchemaAndSeed(db: D1Database): Promise<void> {
     db.prepare('CREATE INDEX IF NOT EXISTS idx_conv_date ON conversion_events(created_at)'),
     db.prepare('CREATE INDEX IF NOT EXISTS idx_conv_type ON conversion_events(event_type)'),
     db.prepare('CREATE INDEX IF NOT EXISTS idx_conv_utm ON conversion_events(utm_source, utm_campaign)'),
+    db.prepare(`
+      CREATE TABLE IF NOT EXISTS admin_notifications (
+        id TEXT PRIMARY KEY,
+        type TEXT NOT NULL DEFAULT 'new_quote',
+        ref_id TEXT NOT NULL DEFAULT '',
+        title TEXT NOT NULL,
+        body TEXT NOT NULL DEFAULT '',
+        is_read INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )
+    `),
+    db.prepare('CREATE INDEX IF NOT EXISTS idx_notif_read_created ON admin_notifications(is_read, created_at)'),
+    db.prepare('CREATE INDEX IF NOT EXISTS idx_notif_ref ON admin_notifications(ref_id)'),
   ]);
 
   try {
@@ -1299,6 +1312,20 @@ export async function createQuoteRequest(
     )
     .run();
 
+  // Admin-only notification for the new form request (shown only in /admin)
+  try {
+    const notifId = `nt-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+    const notifBody = [fromLocation && toLocation ? `${fromLocation} ← ${toLocation}` : '', moveSize, phone].filter(Boolean).join(' • ');
+    await db
+      .prepare(
+        `INSERT INTO admin_notifications (id, type, ref_id, title, body) VALUES (?, 'new_quote', ?, ?, ?)`
+      )
+      .bind(notifId, id, 'طلب تسعير جديد', notifBody.slice(0, 300))
+      .run();
+  } catch (err) {
+    console.error('D1 create admin notification error:', err);
+  }
+
   const row = await db.prepare('SELECT * FROM quote_requests WHERE id = ?').bind(id).first<QuoteRow>();
   if (row) return mapQuoteRow(row);
 
@@ -1563,4 +1590,80 @@ export async function getConversionStats(
     console.error('D1 getConversionStats error:', err);
     return empty;
   }
+}
+
+// ============================================================================
+// Admin Notifications (admin-only, created automatically for new quote requests)
+// ============================================================================
+
+export interface AdminNotification {
+  id: string;
+  type: string;
+  refId: string;
+  title: string;
+  body: string;
+  isRead: boolean;
+  createdAt: string;
+}
+
+interface NotificationRow {
+  id: string;
+  type: string;
+  ref_id: string;
+  title: string;
+  body: string;
+  is_read: number;
+  created_at: string;
+}
+
+function mapNotificationRow(r: NotificationRow): AdminNotification {
+  return {
+    id: r.id,
+    type: r.type || 'new_quote',
+    refId: r.ref_id || '',
+    title: r.title || '',
+    body: r.body || '',
+    isRead: r.is_read === 1,
+    createdAt: r.created_at,
+  };
+}
+
+export async function getAdminNotifications(
+  db: D1Database,
+  limit: number = 20
+): Promise<{ items: AdminNotification[]; unreadCount: number }> {
+  await ensureSchemaAndSeed(db);
+  const safeLimit = Math.max(1, Math.min(50, Math.floor(limit) || 20));
+  const [listRes, countRow] = await Promise.all([
+    db
+      .prepare(
+        'SELECT * FROM admin_notifications ORDER BY is_read ASC, created_at DESC LIMIT ?'
+      )
+      .bind(safeLimit)
+      .all<NotificationRow>(),
+    db
+      .prepare('SELECT COUNT(*) AS cnt FROM admin_notifications WHERE is_read = 0')
+      .first<{ cnt: number }>(),
+  ]);
+  return {
+    items: (listRes.results || []).map(mapNotificationRow),
+    unreadCount: Number(countRow?.cnt || 0),
+  };
+}
+
+export async function markNotificationRead(db: D1Database, id: string): Promise<boolean> {
+  await ensureSchemaAndSeed(db);
+  const res = await db
+    .prepare('UPDATE admin_notifications SET is_read = 1 WHERE id = ?')
+    .bind(id)
+    .run();
+  return (res.meta?.changes ?? 0) > 0;
+}
+
+export async function markAllNotificationsRead(db: D1Database): Promise<number> {
+  await ensureSchemaAndSeed(db);
+  const res = await db
+    .prepare('UPDATE admin_notifications SET is_read = 1 WHERE is_read = 0')
+    .run();
+  return Number(res.meta?.changes ?? 0);
 }
