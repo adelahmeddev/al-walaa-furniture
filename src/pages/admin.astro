@@ -594,6 +594,18 @@ Astro.response.headers.set('Cache-Control', 'no-store');
         </div>
 
         <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <!-- Turn-on button: clicking it asks the BROWSER for notification permission -->
+          <button
+            type="button"
+            id="notif-enable-btn"
+            aria-label="تفعيل إشعارات المتصفح لطلبات الفورم الجديدة"
+            class="inline-flex items-center justify-center gap-1.5 text-xs font-bold px-3 sm:px-4 py-2 rounded-xl border transition-all duration-200 active:scale-[0.98] min-h-[44px] bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 border-amber-400/40"
+          >
+            <BellRing class="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span id="notif-enable-label" class="hidden sm:inline">تفعيل الإشعارات</span>
+            <span id="notif-enable-label-mobile" class="sm:hidden">تفعيل</span>
+          </button>
+
           <!-- Admin Notifications Bell (admin-only) -->
           <div class="relative" id="notif-wrap">
             <button
@@ -2789,6 +2801,9 @@ Astro.response.headers.set('Cache-Control', 'no-store');
     const notifMarkAllBtn = document.getElementById('notif-mark-all-btn');
     const notifViewAllBtn = document.getElementById('notif-view-all-btn');
     const notifPermissionBtn = document.getElementById('notif-permission-btn');
+    const notifEnableBtn = document.getElementById('notif-enable-btn');
+    const notifEnableLabel = document.getElementById('notif-enable-label');
+    const notifEnableLabelMobile = document.getElementById('notif-enable-label-mobile');
     const NOTIF_POLL_MS = 60000;
     let notifPollTimer = null;
     let notifBaselineLoaded = false;
@@ -2805,9 +2820,80 @@ Astro.response.headers.set('Cache-Control', 'no-store');
     }
 
     function syncNotifPermissionBtn() {
-      if (!notifPermissionBtn) return;
       const supported = 'Notification' in window;
-      notifPermissionBtn.classList.toggle('hidden', !supported || Notification.permission !== 'default');
+      // Panel button: only useful while the browser has not been asked yet
+      if (notifPermissionBtn) {
+        notifPermissionBtn.classList.toggle('hidden', !supported || Notification.permission !== 'default');
+      }
+      // Header "turn on" button reflects the real browser permission state
+      if (!notifEnableBtn) return;
+      notifEnableBtn.classList.toggle('hidden', !supported);
+      if (!supported) return;
+
+      const amber = ['bg-amber-500/15', 'hover:bg-amber-500/25', 'text-amber-200', 'border-amber-400/40'];
+      const emerald = ['bg-emerald-500/15', 'hover:bg-emerald-500/25', 'text-emerald-200', 'border-emerald-400/40'];
+      const rose = ['bg-rose-500/15', 'hover:bg-rose-500/25', 'text-rose-200', 'border-rose-400/40'];
+      notifEnableBtn.classList.remove(...amber, ...emerald, ...rose);
+      notifEnableBtn.classList.remove('animate-pulse');
+
+      const permission = Notification.permission;
+      if (permission === 'granted') {
+        notifEnableBtn.classList.add(...emerald);
+        if (notifEnableLabel) notifEnableLabel.textContent = 'الإشعارات مفعّلة';
+        if (notifEnableLabelMobile) notifEnableLabelMobile.textContent = 'مفعّلة';
+      } else if (permission === 'denied') {
+        notifEnableBtn.classList.add(...rose);
+        if (notifEnableLabel) notifEnableLabel.textContent = 'الإشعارات محظورة';
+        if (notifEnableLabelMobile) notifEnableLabelMobile.textContent = 'محظورة';
+      } else {
+        notifEnableBtn.classList.add(...amber, 'animate-pulse');
+        if (notifEnableLabel) notifEnableLabel.textContent = 'تفعيل الإشعارات';
+        if (notifEnableLabelMobile) notifEnableLabelMobile.textContent = 'تفعيل';
+      }
+    }
+
+    async function requestNotifPermission() {
+      if (!('Notification' in window)) {
+        showToast('المتصفح الحالي لا يدعم الإشعارات الفورية.', true);
+        return;
+      }
+      if (Notification.permission === 'granted') {
+        showBrowserNotification({
+          id: `notif-test-${Date.now()}`,
+          title: 'إشعارات الطلبات مفعّلة',
+          body: 'تصلك إشعارات فورية هنا عند وصول أي طلب فورم جديد.',
+          refId: '',
+        });
+        showToast('إشعارات المتصفح مفعّلة بالفعل — أُرسل إشعار تجريبي الآن.');
+        syncNotifPermissionBtn();
+        return;
+      }
+      if (Notification.permission === 'denied') {
+        showToast('الإشعارات محظورة من المتصفح. اسمح بها من أيقونة القفل في شريط العنوان ثم حدّث الصفحة.', true);
+        syncNotifPermissionBtn();
+        return;
+      }
+      // Direct user click -> ask the browser for permission right now
+      try {
+        const result = await Notification.requestPermission();
+        syncNotifPermissionBtn();
+        if (result === 'granted') {
+          showBrowserNotification({
+            id: `notif-test-${Date.now()}`,
+            title: 'تم تفعيل الإشعارات بنجاح',
+            body: 'ستصلك إشعارات فورية عند وصول طلب فورم جديد.',
+            refId: '',
+          });
+          showToast('تم قبول إذن المتصفح — ستصلك الإشعارات الفورية عند وصول طلب جديد.');
+        } else if (result === 'denied') {
+          showToast('تم رفض إذن الإشعارات من المتصفح. يمكنك السماح لاحقًا من إعدادات الموقع في المتصفح.', true);
+        } else {
+          showToast('لم يتم منح إذن الإشعارات بعد. اضغط «تفعيل الإشعارات» مرة أخرى ثم اختر سماح (Allow).', true);
+        }
+      } catch {
+        showToast('تعذر طلب إذن الإشعارات من المتصفح، حاول مرة أخرى.', true);
+        syncNotifPermissionBtn();
+      }
     }
 
     function showBrowserNotification(item) {
@@ -2820,7 +2906,7 @@ Astro.response.headers.set('Cache-Control', 'no-store');
         });
         n.onclick = () => {
           window.focus();
-          openNotificationRef(item);
+          if (item.refId) openNotificationRef(item);
         };
       } catch {}
     }
@@ -2972,6 +3058,7 @@ Astro.response.headers.set('Cache-Control', 'no-store');
     }
 
     function startNotificationPolling() {
+      syncNotifPermissionBtn();
       fetchNotifications();
       if (notifPollTimer) clearInterval(notifPollTimer);
       notifPollTimer = setInterval(() => {
@@ -3008,14 +3095,8 @@ Astro.response.headers.set('Cache-Control', 'no-store');
       closeNotifPanel();
       switchTab('leads');
     });
-    notifPermissionBtn?.addEventListener('click', async () => {
-      if (!('Notification' in window)) return;
-      try {
-        const result = await Notification.requestPermission();
-        if (result === 'granted') showToast('تم تفعيل إشعارات المتصفح الفورية.');
-      } catch {}
-      syncNotifPermissionBtn();
-    });
+    notifPermissionBtn?.addEventListener('click', requestNotifPermission);
+    notifEnableBtn?.addEventListener('click', requestNotifPermission);
 
     (async () => {
       const urlParams = new URLSearchParams(window.location.search);
